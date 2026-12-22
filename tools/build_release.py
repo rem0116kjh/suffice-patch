@@ -19,6 +19,8 @@ FILES = (
     'skills/suffice-security/references/browser.md',
     'skills/suffice-security/references/data.md',
     'skills/suffice-security/references/operations.md',
+    'skills/suffice-security/references/network.md',
+    'skills/suffice-security/references/identity.md',
 )
 LATEST = 'suffice-patch.zip'
 

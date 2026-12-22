@@ -1,6 +1,6 @@
 [한국어](README.md) · English
 
-# SufficePatch v5.7.0
+# SufficePatch v5.8.0
 
 **Collect the files you need before changing the code.**
 
@@ -11,13 +11,14 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download both skills](dist/suffice-patch-v5.7.0.zip) · [v5.7.0 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [Validation](evals/V5_7_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.8.0.zip) · [v5.8.0 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.0) · [Validation](evals/V5_8_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
 
-**v5.7.0 passed 190/190 checks.** The total covers 107 repository tests and 83 separate local checks.
+**v5.8.0 passed 107/107 repository tests.** The security guide covers 14 controls. Codex and Claude reviewed the guidance through Orca and used both installed skills. The [v5.8 validation record](evals/V5_8_20261222.md) distinguishes checks and observations.
+The earlier v5.7.0 passed 190/190 checks. That total covers 107 reproducible repository tests and 83 checks recorded in a separate local QA workspace. The source for those 83 checks is not included in this repository.
 In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
 [Individual results](evals/v5.7.0-checks.json) · [v5.0.0 real-project comparison](evals/V5_EXTERNAL_20261015.en.md)
 
-## Apply ten web security controls
+## Apply fourteen web security controls
 
 The ZIP includes `suffice-patch` for source collection and [`suffice-security`](skills/suffice-security/SKILL.md)
 for defensive changes. The agent uses the relevant guidance to implement and
@@ -30,12 +31,16 @@ alone leaves running services and traffic unchanged.
 | [SQL injection prevention](skills/suffice-security/references/data.md#sql) | Bind values and select only approved sort expressions |
 | [XSS prevention](skills/suffice-security/references/browser.md#xss) | Display plain text literally and sanitize allowed rich text |
 | [CSRF protection](skills/suffice-security/references/browser.md#csrf) | Verify requests on the server before writes and preserve state on refusal |
-| [Sessions](skills/suffice-security/references/browser.md#sessions) | Renew on login, enforce idle and absolute timeouts and invalidate on logout |
+| [Sessions](skills/suffice-security/references/browser.md#sessions) | Regenerate identifiers on login, invalidate prior state, enforce timeouts and end sessions on logout |
 | [API authorization](skills/suffice-security/references/data.md#authorization) | Enforce role, ownership and tenant boundaries for reads and writes |
 | [Privacy](skills/suffice-security/references/data.md#privacy) | Limit response and export fields and omit or mask sensitive data in logs |
 | [Dependency fixes](skills/suffice-security/references/operations.md#dependencies) | Compare the approved, locked and loaded versions |
 | [File uploads](skills/suffice-security/references/operations.md#uploads) | Validate format and byte count, store privately and clean up after refusal |
 | [Rate limits](skills/suffice-security/references/operations.md#limits) | Return HTTP 429 at exhaustion and resume work when the quota recovers |
+| [Outbound requests](skills/suffice-security/references/network.md#outbound-requests) | Enforce approved destinations, redirects and name resolution before transport |
+| [Response security headers](skills/suffice-security/references/network.md#headers) | Check response-specific headers, staged CSP and the HTTPS scope |
+| [CORS](skills/suffice-security/references/network.md#cors) | Check approved origins, methods, headers and credential handling |
+| [Recovery and MFA](skills/suffice-security/references/identity.md#recovery-and-mfa) | Verify provider expiry, single use, reauthentication and post-recovery sessions |
 
 ```text
 $suffice-security Restrict the session cookie to HTTPS and end the server session at logout.
@@ -93,7 +98,7 @@ parts, then run integration checks when a change affects multiple packages.
 The inspector needs **Python 3.9+, Git and ripgrep (`rg`)**. Your project does not need to use
 Python. No additional Python packages or project dependencies are required.
 
-Extract the [installation ZIP](dist/suffice-patch-v5.7.0.zip), enter its `suffice-patch` folder,
+Extract the [installation ZIP](dist/suffice-patch-v5.8.0.zip), enter its `suffice-patch` folder,
 and run these commands to install both skills side by side for Codex. This replaces
 files with the same names in an existing installation.
 
@@ -109,12 +114,25 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.7.0
+# SufficePatch 5.8.0
 ```
 
 For Claude Code, replace `.agents/skills` with `.claude/skills` in the paths above.
 Use the [SHA256 manifest](dist/release.json) to verify archives and files.
 The [previous v4 archive](dist/suffice-patch-v4.zip) remains available.
+
+Extract the ZIP into a temporary directory and perform the copies above. Extracting it
+directly into a personal skills directory does not install the nested `suffice-security`
+folder as a separate skill.
+
+Publishing a new website or ZIP does not replace copies already installed on your computer.
+Update both skill folders with the commands above. Check the version in
+`suffice-security/SKILL.md` and the installed `references/network.md` and
+`references/identity.md` files.
+
+The Python process must also be able to find the `rg` executable. Check that
+`python3 -B -c 'import shutil; print(shutil.which("rg"))'` prints an executable path.
+A shell function with that name does not make the binary available to directory discovery.
 
 After installation, start a new conversation and describe the files, behavior and packages
 you want to change. Codex may select the skill for a relevant request; you can also name it:
@@ -126,6 +144,11 @@ Preserve the existing response format and check the relevant tests.
 
 In Claude Code, invoke `/suffice-patch` or `/suffice-security`. Automatic selection is not guaranteed. Current checks
 ran on macOS Apple Silicon; other operating systems and users' environments need validation.
+
+Starting with Codex CLI 0.176.0, the default skill list contains names and locations
+and omits descriptions. Include `$suffice-security` in the request to select this
+guide explicitly. See the [Codex documentation](https://learn.chatgpt.com/docs/build-skills)
+and [Claude Code documentation](https://code.claude.com/docs/en/skills) for host behavior.
 
 ## v5 change selection and output controls
 
@@ -303,6 +326,8 @@ Staying within collection limits does not establish better performance on large 
 or guarantee discovery of every affected dependency.
 
 ## Update history
+
+- **2026-12-22 · v5.8.0** — Added guidance for outbound requests, response security headers, CORS, and account recovery with MFA. The installation bundle includes both new reference files, and the link checks cover all 14 routes. [Validation](evals/V5_8_20261222.md)
 
 - **2026-12-22 · v5.7.0** — Expanded `suffice-security` with implementation guidance and local checks for ten web controls. Fixed a stale preference display in the QA example and import errors when running test modules individually. The quota test now checks that the original operation still returns HTTP 429 after a different operation runs. [Release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [Validation](evals/V5_7_20261222.md)
 

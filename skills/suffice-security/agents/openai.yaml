@@ -1,4 +1,4 @@
 interface:
   display_name: "Suffice Security"
-  short_description: "Implement and verify web security controls with local tests"
-  default_prompt: "Use $suffice-security to apply the requested web protections and verify normal behavior and policy limits with synthetic data."
+  short_description: "Implement or review 14 web controls with local checks"
+  default_prompt: "Use $suffice-security to implement or review the requested web controls, including outbound requests, response headers, CORS or recovery/MFA, preserve documented integrations, and verify locally with synthetic data and fake transports or providers."

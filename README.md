@@ -1,6 +1,6 @@
 한국어 · [English](README.en.md)
 
-# SufficePatch v5.7.0
+# SufficePatch v5.8.0
 
 **코드를 고치기 전에, 필요한 파일부터 모으세요.**
 
@@ -11,13 +11,14 @@ Git 변경 내역을 제한된 범위로 모아 주는 스킬입니다. 요청�
 작은 버그 수정부터 모노레포의 패키지별 작업까지 사용할 수 있습니다. 수집기는 읽기
 전용으로 동작하며, 코드 수정과 테스트 실행은 AI 에이전트가 프로젝트의 도구로 수행합니다.
 
-[두 스킬 설치 ZIP](dist/suffice-patch-v5.7.0.zip) · [v5.7.0 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [검증 기록](evals/V5_7_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
+[두 스킬 설치 ZIP](dist/suffice-patch-v5.8.0.zip) · [v5.8.0 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.0) · [검증 기록](evals/V5_8_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
 
-**190/190 검사 통과** · 저장소 테스트 107개와 별도 로컬 검사 83개를 합산했습니다.
-Orca에서 Codex가 만든 가상 예제를 Claude가 독립적으로 검토했습니다. Chrome에서는 설정을 저장하고 새 탭을 열어 화면에 저장값이 표시되는지 확인했습니다.
-[검사별 결과](evals/v5.7.0-checks.json) · [v5.0.0 실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md)
+**v5.8.0 저장소 검사 107/107 통과** · 웹 보안 지침을 14개 항목으로 확장했습니다.
+Orca의 Codex와 Claude로 지침을 검토하고 양쪽 설치본의 사용을 확인했습니다. [v5.8 검증 기록](evals/V5_8_20261222.md)에 검사 범위와 관찰 결과를 구분했습니다.
+이전 v5.7의 190/190 결과는 저장소에서 재실행 가능한 107개 검사와 별도 로컬 QA 작업공간의 83개 검사 기록을 합산했습니다. 83개 검사의 실행 소스는 이 저장소에 포함되지 않습니다.
+[이전 검사별 결과](evals/v5.7.0-checks.json) · [v5.0.0 실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md)
 
-## 웹 보안 10개 항목 적용하기
+## 웹 보안 14개 항목 적용하기
 
 설치 ZIP에는 코드 수집용 `suffice-patch`와 웹 보안 작업용 [`suffice-security`](skills/suffice-security/SKILL.md)가 함께 들어 있습니다.
 보안 스킬을 호출하면 에이전트가 요청에 해당하는 지침을 읽고 프로젝트의 프레임워크에 맞춰 코드를 수정하고 테스트합니다.
@@ -29,12 +30,16 @@ Orca에서 Codex가 만든 가상 예제를 Claude가 독립적으로 검토했�
 | [SQL 인젝션 예방](skills/suffice-security/references/data.md#sql) | 입력값을 매개변수로 전달하고 허용된 정렬 기준만 선택 |
 | [XSS 예방](skills/suffice-security/references/browser.md#xss) | 일반 텍스트는 문자 그대로 표시하고 서식이 필요한 영역은 허용한 HTML만 렌더링 |
 | [CSRF 방어](skills/suffice-security/references/browser.md#csrf) | 서버에서 검증한 요청만 저장하고 거부 시 원본 유지 |
-| [세션 관리](skills/suffice-security/references/browser.md#sessions) | 로그인 후 갱신, 유휴·최대 만료 시간과 로그아웃 시 서버 무효화 확인 |
+| [세션 관리](skills/suffice-security/references/browser.md#sessions) | 로그인 후 식별자 재생성과 이전 상태 무효화, 유휴·최대 만료, 로그아웃 처리 확인 |
 | [API 접근 권한](skills/suffice-security/references/data.md#authorization) | 역할·소유자·조직에 따른 조회 및 변경 범위 확인 |
 | [개인정보 보호](skills/suffice-security/references/data.md#privacy) | 응답·내보내기 필드 제한과 정상·오류 로그의 민감정보 제외 또는 마스킹 |
 | [의존성 패치](skills/suffice-security/references/operations.md#dependencies) | 승인된 수정 버전, 잠금 파일, 실제 로드된 버전 대조 |
 | [파일 업로드](skills/suffice-security/references/operations.md#uploads) | 형식·실제 크기 검사, 비공개 저장, 거부 시 임시 파일 정리 |
 | [요청 횟수 제한](skills/suffice-security/references/operations.md#limits) | 한도 초과 시 HTTP 429 응답과 제한 해제 후 정상 처리 확인 |
+| [서버 외부 요청](skills/suffice-security/references/network.md#outbound-requests) | 허용된 목적지와 리다이렉트·이름 해석 정책을 적용하고 전송 전 거부 확인 |
+| [응답 보안 헤더](skills/suffice-security/references/network.md#headers) | 응답 종류에 맞는 헤더, CSP 적용 단계와 HTTPS 범위 확인 |
+| [CORS](skills/suffice-security/references/network.md#cors) | 허용한 웹 출처·메서드·헤더와 자격 증명 정책 확인 |
+| [계정 복구·MFA](skills/suffice-security/references/identity.md#recovery-and-mfa) | 인증 제공자의 만료·단일 사용·재인증 정책과 복구 후 세션 처리 확인 |
 
 ```text
 $suffice-security 로그인 세션 쿠키를 HTTPS 전용으로 설정하고 로그아웃 시 서버 세션도 종료해줘.
@@ -91,8 +96,10 @@ $suffice-patch shop/lib/src/cart_badge.dart의 배지 문구를 만드는 코드
 실행에는 **Python 3.9 이상, Git, ripgrep(`rg`)**이 필요합니다. 대상 프로젝트가 Python일
 필요는 없으며, 별도 Python 패키지나 프로젝트 의존성을 설치하지 않습니다.
 
-[설치 ZIP](dist/suffice-patch-v5.7.0.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
+[설치 ZIP](dist/suffice-patch-v5.8.0.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
 실행하면 Codex에 두 스킬이 나란히 설치됩니다. 기존 설치본의 같은 이름 파일은 교체됩니다.
+ZIP은 임시 폴더에 풀고 아래 복사를 수행하세요. 압축을 개인 스킬 폴더에 푸는 것만으로는
+안쪽의 `suffice-security`가 별도 스킬로 설치되지 않습니다.
 
 ```sh
 SKILLS="$HOME/.agents/skills"
@@ -106,12 +113,20 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.7.0
+# SufficePatch 5.8.0
 ```
 
 Claude Code에 설치할 때는 위 경로의 `.agents/skills`를 `.claude/skills`로 바꿉니다.
 [SHA256 목록](dist/release.json)으로 ZIP과 파일을 확인할 수 있고,
 [이전 v4 ZIP](dist/suffice-patch-v4.zip)도 보존합니다.
+
+웹페이지나 배포 ZIP을 업데이트해도 PC에 복사한 스킬은 자동으로 교체되지 않습니다.
+업데이트할 때 위 명령으로 두 폴더를 함께 갱신하고, `suffice-security/SKILL.md`의
+버전과 `references/network.md`, `references/identity.md`가 설치됐는지 확인하세요.
+
+수집기를 실행할 Python에서도 `rg` 실행 파일을 찾을 수 있어야 합니다.
+`python3 -B -c 'import shutil; print(shutil.which("rg"))'`가 실제 경로를 출력하는지
+확인하세요. 셸의 동명 함수만 있고 실행 파일이 없으면 디렉터리 검색을 사용할 수 없습니다.
 
 설치 후 새 대화에서 수정할 파일·동작·대상 패키지를 설명하세요. Codex는 관련 요청에서
 스킬을 자동 선택할 수 있으며, 명시적으로 지정할 수도 있습니다.
@@ -124,6 +139,11 @@ $suffice-patch packages/web의 장바구니 계산 오류를 수정해줘.
 Claude Code에서는 `/suffice-patch` 또는 `/suffice-security`로 호출합니다. 자동 선택이 항상 일어난다는 보장은
 없습니다. 현재 검증은 macOS Apple Silicon 환경이며, 다른 운영체제와 사용자 환경은
 추가 검증이 필요합니다.
+
+Codex CLI 0.176.0부터 기본 스킬 목록에는 이름과 경로가 포함되며 설명은 생략됩니다.
+필요한 보안 점검을 확실히 지정하려면 `$suffice-security`를 요청에 적으세요.
+호스트의 선택 동작은 [Codex 문서](https://learn.chatgpt.com/docs/build-skills)와
+[Claude Code 문서](https://code.claude.com/docs/en/skills)를 참고하세요.
 
 ## v5 변경 파일 수집과 출력 최적화
 
@@ -292,6 +312,8 @@ python3 -B tools/build_release.py --check
 성능 우위나 모든 변경 영향의 발견을 보장하지 않는다.
 
 ## 업데이트 기록
+
+- **2026-12-22 · v5.8.0** — 서버 외부 요청, 응답 보안 헤더, CORS, 계정 복구·MFA 지침을 추가했습니다. 설치 파일에 두 참조 문서를 포함하고 문서 연결 검사를 14개 항목으로 확장했습니다. [검증 기록](evals/V5_8_20261222.md)
 
 - **2026-12-22 · v5.7.0** — `suffice-security`에 웹 보안 10개 항목별 구현 지침과 검증 방법을 담았습니다. QA 예제에서 저장한 설정이 화면에 반영되도록 고쳤습니다. 테스트 모듈을 개별 실행할 때 발생하던 오류를 수정하고, 요청 한도를 넘겼을 때 429 응답이 유지되는지 확인하도록 보완했습니다. [릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [검증 기록](evals/V5_7_20261222.md)
 

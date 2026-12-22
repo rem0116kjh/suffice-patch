@@ -7,6 +7,10 @@ and applicable [CSRF protection](browser.md#csrf) before committing an
 upload. Check the normalized extension and validate content with a
 maintained format-aware parser. Treat the declared media type as a hint.
 For images, also apply the required decoded size or dimension limits.
+If policy permits archives, extract with a maintained library under limits
+on entry count, per-entry and total expanded bytes, expansion ratio and
+nesting. Keep every extracted path inside a temporary destination, refuse
+links and validate each entry as a new upload.
 
 Apply limits to actual bytes during ingestion, file count and aggregate
 request size as appropriate. Stop before publishing excess data. Use a
@@ -15,12 +19,25 @@ outside public web paths. Keep the submitted filename as display metadata
 only when needed. Authorize downloads. Clean up temporary data and partial
 records on failure.
 
+Serve stored files with the server-validated `Content-Type`,
+`X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`,
+with the display name encoded by the framework. Allow inline display only
+for formats the product approves, and never render user HTML, SVG or XML
+inline on the application origin; use an isolated, cookie-free content
+origin when that is required. See the [header guidance](network.md#headers).
+For exports opened in spreadsheet applications, apply the documented
+formula-handling rule in the export serializer only, leaving stored values
+and other formats unchanged.
+
 **Verify locally.** Use a temporary directory or a fake private bucket and
 small, inert fixtures. Cover an approved file, the exact size boundary,
 one byte over, a disallowed format and a type disagreement. A rejected
 upload leaves no published object, partial record or queued processing.
 For an accepted file, check the generated storage location and permitted
-retrieval. See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+retrieval with the expected `Content-Type`, `nosniff` and disposition
+headers. For permitted archives, use small synthetic archives to check each
+limit and an entry path outside the destination; refusal leaves nothing
+extracted. See [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
 
 ## Limits
 

@@ -1,22 +1,25 @@
 {
-  "version": "5.7.0",
+  "version": "5.8.0",
   "schema_version": 1,
   "date": "2026-12-22",
   "files": {
-    "SKILL.md": "86a38c72b79a99429b435c72d56042fcd517e0ae87a880033d39492169bd812b",
-    "scripts/collect_context.py": "b53e7f03baabade0e75f00b03d545a55f08a9912c8310215a0ac1f8f64d4128d",
+    "SKILL.md": "d017005698f5b509aa1788d43e9778a64f904f06bb49c184496ca33725eb80ed",
+    "scripts/collect_context.py": "0459e8dcd385611ffe8add5d9f13f986a6a92a794191bd91ff57e8bf54a98fbd",
     "scripts/context_git.py": "96ab689b7805b22f7d4bb941b6382c84d0e389e223433f7b08f94e41b4d74105",
     "scripts/context_languages.py": "01facc36507f23bb475c4d9dd2a09b9baf5238233ce8d17b5eb7e8c51cd9224e",
     "references/cli.md": "d59744ece3342980ce3f0e78bc0497c19285dc3cda7fa3373c28ebba003b5246",
-    "skills/suffice-security/SKILL.md": "84a1c4bad416d90447dd3d88abb8afcc8063c65cb195468bc4e77314229ad45a",
-    "skills/suffice-security/agents/openai.yaml": "eb6b9909edb4abf55c4d18362225c07e36e062e40f8eb3b76b836c28d56edc46",
-    "skills/suffice-security/references/browser.md": "f826d7c90e7b1c9b1ca071744a6bde34b15ded33740764f1865b3fcbedceeb08",
+    "skills/suffice-security/SKILL.md": "5d03849679122d953e432c9a51f64e52afbb787b93c00ef910f5f0d885c4ecba",
+    "skills/suffice-security/agents/openai.yaml": "249f3e7532940093c9e31b168ebb1d91b2350654263c3e2b4edf36914474812f",
+    "skills/suffice-security/references/browser.md": "0e0021633c53a78bde8fde19be878ee7236034e43b090ccc347928be857a8551",
     "skills/suffice-security/references/data.md": "cccccc455004db476d8f7e674a5cea780e391167aaf4599c16b15fd996c384f6",
-    "skills/suffice-security/references/operations.md": "66c1bb8e1d016ecd5593b1df8761479378c98b8298b6b6f467ecccea63624762"
+    "skills/suffice-security/references/operations.md": "719fb6998922b20b47cc1929c993b8c20b456a5c2aece0f8b39a5db8d159eb0b",
+    "skills/suffice-security/references/network.md": "28928cd0a9aa3935fbea9ab1d270c61fe6cdf92268eb37f98f4e1f7031872706",
+    "skills/suffice-security/references/identity.md": "fd9fe581f7d3b7c03b0fe08ca22eb3ae0553cd079d787a8eaadb360d9caf79e0"
   },
   "archives": {
+    "suffice-patch-v5.8.0.zip": "71a67e13e0dc801e2ad331a8be7d044ba9ebbaec912f9639fb300c51eebc44ed",
+    "suffice-patch.zip": "71a67e13e0dc801e2ad331a8be7d044ba9ebbaec912f9639fb300c51eebc44ed",
     "suffice-patch-v5.7.0.zip": "33e727ce33c1ea93d5fffc5867247c400c1f8cc2e1fe8b561720fd549b1638d5",
-    "suffice-patch.zip": "33e727ce33c1ea93d5fffc5867247c400c1f8cc2e1fe8b561720fd549b1638d5",
     "suffice-patch-v5.6.0.zip": "483bcbd83c43af9493507d3dda576fc642095556e1a9fbad953aed12006ed7c6",
     "suffice-patch-v5.5.0.zip": "bb3910ad34d4cbe81c0ab8f1b1873919438d0dec7ab80cfa0120819c8de0bd71",
     "suffice-patch-v5.0.1.zip": "526589413ea0efe1063db9a359b7716065fbbe4c6348253d610140a87601acb3",

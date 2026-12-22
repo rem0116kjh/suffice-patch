@@ -23,20 +23,26 @@ class SecurityBundleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def setUp(self):
-        # Mirror the companion's installed layout, isolated from the checkout.
+        # Mirror both installed skills, isolated from the source checkout.
         temp = tempfile.TemporaryDirectory(prefix='suffice security ')
         self.addCleanup(temp.cleanup)
         self.skill = Path(temp.name).resolve() / 'suffice-security'
+        self.patch = Path(temp.name).resolve() / 'suffice-patch'
         with zipfile.ZipFile(DIST / 'suffice-patch.zip') as bundle:
             for name in bundle.namelist():
                 if name.startswith(PREFIX):
                     relative = PurePosixPath(name.removeprefix(PREFIX))
-                    self.assertFalse(relative.is_absolute() or '..' in relative.parts)
-                    path = self.skill / relative
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(bundle.read(name))
+                    base = self.skill
+                else:
+                    self.assertTrue(name.startswith('suffice-patch/'), name)
+                    relative = PurePosixPath(name.removeprefix('suffice-patch/'))
+                    base = self.patch
+                self.assertFalse(relative.is_absolute() or '..' in relative.parts)
+                path = base / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(bundle.read(name))
 
-    def test_ten_controls_and_cross_references_resolve_after_install(self):
+    def test_fourteen_controls_and_cross_references_resolve_after_install(self):
         entry = self.skill / 'SKILL.md'
         self.assertTrue((self.skill / 'agents/openai.yaml').is_file())
         pending, visited, routes = [entry], set(), set()
@@ -57,7 +63,7 @@ class SecurityBundleTests(unittest.TestCase):
                 if doc == entry:
                     routes.add((target, anchor))
                 pending.append(target)
-        self.assertEqual(len(routes), 10)
+        self.assertEqual(len(routes), 14)
         self.assertEqual(visited, set(self.skill.rglob('*.md')))
 
     def test_selected_guide_fits_exact_read_without_other_topics(self):
@@ -67,7 +73,7 @@ class SecurityBundleTests(unittest.TestCase):
             with self.subTest(guide=guide.name):
                 requested = ['SKILL.md', guide.relative_to(self.skill).as_posix()]
                 report = json.loads(subprocess.check_output(
-                    [sys.executable, '-B', str(ROOT / 'scripts/collect_context.py'),
+                    [sys.executable, '-B', str(self.patch / 'scripts/collect_context.py'),
                      '--exact-files', '--format', 'json', *requested],
                     cwd=self.skill, timeout=15,
                 ))

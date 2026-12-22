@@ -50,6 +50,21 @@ recipient. Apply the same field choices to nested objects and arrays.
 Preserve the difference between an absent field and an allowed null value.
 Keep the original record intact for other authorized uses.
 
+For data kept on the device, identify what must survive a reload and who
+shares the browser profile. Cache only the fields the feature uses. When
+migrating a cache, check that obsolete copies disappear as specified.
+Handle both [blocked storage access](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage)
+and [failed writes](https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem).
+Keep the last good copy if a replacement fails. Report partial deletion
+accurately and preserve unrelated preferences.
+
+**Check persistence locally.** In a temporary profile, save a synthetic
+value and reload. Seed any documented legacy keys and one unrelated setting.
+Delete through the product UI, then reload and verify the intended keys
+and rendered copies are gone and the unrelated setting remains. Check
+unavailable storage, a full quota and an interrupted delete separately
+with a fake store. A cleared preview alone cannot establish deletion.
+
 Use structured log fields for an event, outcome and approved correlation
 reference. Exclude credentials, cookie values, session identifiers, raw
 bodies and unnecessary personal data before they reach the logger or

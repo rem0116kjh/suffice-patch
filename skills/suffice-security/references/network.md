@@ -46,7 +46,7 @@ to the data. Choose framing rules for the documented embedding contract;
 do not blindly deny required embeds. Avoid enabling obsolete XSS filters.
 See [OWASP response headers](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html).
 
-Inventory scripts, styles, fonts, frames, connections and form destinations
+Inventory scripts, styles, images, fonts, frames, connections and form destinations
 before tightening CSP. Preserve the existing enforced policy while staging
 the candidate in `Content-Security-Policy-Report-Only`; report-only does not
 block content. Review sanitized reports and required flows before promoting
@@ -56,6 +56,14 @@ needed; do not reuse static nonces or add broad wildcards/inline allowances
 merely to silence reports. Set `frame-ancestors` in the response header; it
 does not inherit `default-src` and is not supported in a meta policy.
 Retain [safe rendering](browser.md#xss). See [OWASP CSP guidance](https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html).
+
+For [image previews](operations.md#uploads), include URLs created after a
+file is selected. Check the effective [`img-src`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/img-src)
+or its `default-src` fallback under each enforced policy. If a required
+preview uses `blob:`, verify it in the target browser before changing CSP.
+Scope any necessary allowance to images and retain existing approved
+sources. Leave script permissions unchanged. If no browser ran, report
+preview compatibility as unverified.
 
 Confirm HTTPS and certificate ownership at the actual TLS terminator. Trust
 forwarded host, scheme and client information only from the documented proxy

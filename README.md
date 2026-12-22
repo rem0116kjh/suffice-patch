@@ -1,6 +1,6 @@
 한국어 · [English](README.en.md)
 
-# SufficePatch v5.8.0
+# SufficePatch v5.8.1
 
 **코드를 고치기 전에, 필요한 파일부터 모으세요.**
 
@@ -11,10 +11,11 @@ Git 변경 내역을 제한된 범위로 모아 주는 스킬입니다. 요청�
 작은 버그 수정부터 모노레포의 패키지별 작업까지 사용할 수 있습니다. 수집기는 읽기
 전용으로 동작하며, 코드 수정과 테스트 실행은 AI 에이전트가 프로젝트의 도구로 수행합니다.
 
-[두 스킬 설치 ZIP](dist/suffice-patch-v5.8.0.zip) · [v5.8.0 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.0) · [검증 기록](evals/V5_8_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
+[두 스킬 설치 ZIP](dist/suffice-patch-v5.8.1.zip) · [v5.8.1 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.1) · [검증 기록](evals/V5_8_1_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
 
-**v5.8.0 저장소 검사 107/107 통과** · 웹 보안 지침을 14개 항목으로 확장했습니다.
-Orca의 Codex와 Claude로 지침을 검토하고 양쪽 설치본의 사용을 확인했습니다. [v5.8 검증 기록](evals/V5_8_20261222.md)에 검사 범위와 관찰 결과를 구분했습니다.
+**v5.8.1 저장소 검사 107개 통과.** 기기에서만 쓰는 사진을 서버 업로드와 구분하고,
+실제 브라우저에서 미리보기가 열리는지, 저장과 삭제 결과가 새로고침 후에도 유지되는지 확인하는 절차를 추가했습니다.
+
 이전 v5.7의 190/190 결과는 저장소에서 재실행 가능한 107개 검사와 별도 로컬 QA 작업공간의 83개 검사 기록을 합산했습니다. 83개 검사의 실행 소스는 이 저장소에 포함되지 않습니다.
 [이전 검사별 결과](evals/v5.7.0-checks.json) · [v5.0.0 실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md)
 
@@ -32,12 +33,12 @@ Orca의 Codex와 Claude로 지침을 검토하고 양쪽 설치본의 사용을 
 | [CSRF 방어](skills/suffice-security/references/browser.md#csrf) | 서버에서 검증한 요청만 저장하고 거부 시 원본 유지 |
 | [세션 관리](skills/suffice-security/references/browser.md#sessions) | 로그인 후 식별자 재생성과 이전 상태 무효화, 유휴·최대 만료, 로그아웃 처리 확인 |
 | [API 접근 권한](skills/suffice-security/references/data.md#authorization) | 역할·소유자·조직에 따른 조회 및 변경 범위 확인 |
-| [개인정보 보호](skills/suffice-security/references/data.md#privacy) | 응답·내보내기 필드 제한과 정상·오류 로그의 민감정보 제외 또는 마스킹 |
+| [개인정보 보호](skills/suffice-security/references/data.md#privacy) | 응답·로그의 민감정보 제한, 기기 저장 실패 안내와 선택한 정보만 삭제되는지 확인 |
 | [의존성 패치](skills/suffice-security/references/operations.md#dependencies) | 승인된 수정 버전, 잠금 파일, 실제 로드된 버전 대조 |
-| [파일 업로드](skills/suffice-security/references/operations.md#uploads) | 형식·실제 크기 검사, 비공개 저장, 거부 시 임시 파일 정리 |
+| [파일 업로드·미리보기](skills/suffice-security/references/operations.md#uploads) | 이미지 형식·크기와 미리보기 동작 확인, 업로드 시 서버 검증과 임시 파일 정리 |
 | [요청 횟수 제한](skills/suffice-security/references/operations.md#limits) | 한도 초과 시 HTTP 429 응답과 제한 해제 후 정상 처리 확인 |
 | [서버 외부 요청](skills/suffice-security/references/network.md#outbound-requests) | 허용된 목적지와 리다이렉트·이름 해석 정책을 적용하고 전송 전 거부 확인 |
-| [응답 보안 헤더](skills/suffice-security/references/network.md#headers) | 응답 종류에 맞는 헤더, CSP 적용 단계와 HTTPS 범위 확인 |
+| [응답 보안 헤더](skills/suffice-security/references/network.md#headers) | 응답 종류에 맞는 헤더, CSP 적용 단계, 이미지 출처와 HTTPS 범위 확인 |
 | [CORS](skills/suffice-security/references/network.md#cors) | 허용한 웹 출처·메서드·헤더와 자격 증명 정책 확인 |
 | [계정 복구·MFA](skills/suffice-security/references/identity.md#recovery-and-mfa) | 인증 제공자의 만료·단일 사용·재인증 정책과 복구 후 세션 처리 확인 |
 
@@ -96,7 +97,7 @@ $suffice-patch shop/lib/src/cart_badge.dart의 배지 문구를 만드는 코드
 실행에는 **Python 3.9 이상, Git, ripgrep(`rg`)**이 필요합니다. 대상 프로젝트가 Python일
 필요는 없으며, 별도 Python 패키지나 프로젝트 의존성을 설치하지 않습니다.
 
-[설치 ZIP](dist/suffice-patch-v5.8.0.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
+[설치 ZIP](dist/suffice-patch-v5.8.1.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
 실행하면 Codex에 두 스킬이 나란히 설치됩니다. 기존 설치본의 같은 이름 파일은 교체됩니다.
 ZIP은 임시 폴더에 풀고 아래 복사를 수행하세요. 압축을 개인 스킬 폴더에 푸는 것만으로는
 안쪽의 `suffice-security`가 별도 스킬로 설치되지 않습니다.
@@ -113,7 +114,7 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.8.0
+# SufficePatch 5.8.1
 ```
 
 Claude Code에 설치할 때는 위 경로의 `.agents/skills`를 `.claude/skills`로 바꿉니다.
@@ -312,6 +313,8 @@ python3 -B tools/build_release.py --check
 성능 우위나 모든 변경 영향의 발견을 보장하지 않는다.
 
 ## 업데이트 기록
+
+- **2026-12-22 · v5.8.1** — 이미지 미리보기에 적용되는 CSP 확인, 기기 내 저장 실패 처리, 삭제 후 재확인 절차를 보완했습니다. CLI 안내서에 남은 옛 버전 표기를 제거했습니다. [검증 기록](evals/V5_8_1_20261222.md)
 
 - **2026-12-22 · v5.8.0** — 서버 외부 요청, 응답 보안 헤더, CORS, 계정 복구·MFA 지침을 추가했습니다. 설치 파일에 두 참조 문서를 포함하고 문서 연결 검사를 14개 항목으로 확장했습니다. [검증 기록](evals/V5_8_20261222.md)
 

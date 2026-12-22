@@ -2,6 +2,22 @@
 
 ## Uploads
 
+Trace the selected file from the picker to its last consumer. For a local
+image preview, check the allowed format, input bytes and decoded dimensions
+before saving. Release each [object URL](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/blob)
+once its last consumer is done, including after cancellation, replacement
+or failure. Keep a visible preview usable. If the image stays on the device,
+check [local retention and deletion](data.md#privacy) and skip the server
+steps below. If it is uploaded, validate it independently on the server.
+
+**For image previews, verify in a browser.** Use an isolated profile, a small
+synthetic image and the application's [enforced CSP](network.md#headers).
+Select the file through the real picker control and confirm that the image
+decodes and becomes visible. Cancel a replacement and check the previous
+saved image survives. For a local-only flow, intercept outbound requests
+in the test harness and assert the fixture stays on the device. Discard
+request bodies and image contents after the check.
+
 Use the application's approved file types and limits. Enforce permission
 and applicable [CSRF protection](browser.md#csrf) before committing an
 upload. Check the normalized extension and validate content with a

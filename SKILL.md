@@ -2,7 +2,7 @@
 name: suffice-patch
 description: Collect bounded source, local dependencies, reference and test candidates, project instructions, and Git changes for focused edits across languages and monorepos, including Flutter and Dart. Supports path inventories and exact-file reads for sensitive projects.
 metadata:
-  version: "5.8.0"
+  version: "5.8.1"
 ---
 
 # SufficePatch

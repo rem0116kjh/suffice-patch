@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from context_languages import AnalysisCache, analyze, dart_test_candidates, discover_manifests, language_for, SUPPORTED_SUFFIXES
 from context_git import changed_files, prepare_git
 
-VERSION = '5.8.0'
+VERSION = '5.8.1'
 
 EXCLUDED_DIRS = ('.git', '.agents', '.claude', 'node_modules', 'vendor', '.venv', 'venv',
                  '__pycache__', '.next', '.nuxt', '.cache', '.dart_tool', '.pub-cache', 'dist', 'build', 'target',

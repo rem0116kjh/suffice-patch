@@ -1,8 +1,8 @@
 ---
 name: suffice-security
-description: Implement or review requested web security controls and verify known fixes locally with synthetic data. Covers cookies and sessions, SQL/XSS/CSRF prevention, API authorization, privacy, dependency patches, uploads, rate limits, outbound requests/SSRF prevention, response security headers, CORS, account recovery and MFA. 요청한 쿠키·세션, SQL·XSS·CSRF 예방, 권한·개인정보·로그, 의존성·업로드·요청 제한, 외부 요청·SSRF 차단, CSP·HSTS·보안 헤더, CORS·교차 출처, 계정 복구·비밀번호 재설정·다중 인증의 구현과 읽기 전용 점검에 사용합니다.
+description: Implement or review requested web security controls and verify known fixes locally with synthetic data. Covers cookies and sessions, SQL/XSS/CSRF prevention, API authorization, privacy and browser storage, dependency patches, uploads and image previews, rate limits, outbound requests/SSRF prevention, response security headers, CORS, account recovery and MFA. 요청한 쿠키·세션, SQL·XSS·CSRF 예방, 권한·개인정보·로그·브라우저 저장소, 의존성·업로드·이미지 미리보기·요청 제한, 외부 요청·SSRF 차단, CSP·HSTS·보안 헤더, CORS·교차 출처, 계정 복구·비밀번호 재설정·다중 인증의 구현과 읽기 전용 점검에 사용합니다.
 metadata:
-  version: "5.8.0"
+  version: "5.8.1"
 ---
 
 # Suffice Security
@@ -35,9 +35,9 @@ not prove implicit selection. Record these observations separately.
 | CSRF protection · 요청 위조 방지 | [Server validation before writes](references/browser.md#csrf) |
 | Session lifecycle · 세션 | [Identifier regeneration, idle and absolute expiry, logout](references/browser.md#sessions) |
 | API authorization · 접근 권한 | [Action, ownership and tenant checks](references/data.md#authorization) |
-| Personal information · 개인정보 | [Response fields, exports, logs and errors](references/data.md#privacy) |
+| Personal information · 개인정보 | [Response fields, logs, browser storage and deletion](references/data.md#privacy) |
 | Dependency fixes · 의존성 패치 | [Approved version and resolved lockfile](references/operations.md#dependencies) |
-| File uploads · 업로드 | [Accepted formats, byte limits and private storage](references/operations.md#uploads) |
+| Files · 업로드·이미지 미리보기 | [Local previews, format and size checks, private uploads](references/operations.md#uploads) |
 | Rate limiting · 요청 제한 | [Quota, atomic accounting and recovery](references/operations.md#limits) |
 | Outbound requests · 외부 요청 제한·SSRF 예방 | [Destination policy, redirects, DNS and egress](references/network.md#outbound-requests) |
 | Response headers · 보안 헤더·CSP·HTTPS·HSTS | [Staged browser policy and transport scope](references/network.md#headers) |

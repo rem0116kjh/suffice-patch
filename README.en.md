@@ -1,6 +1,6 @@
 [한국어](README.md) · English
 
-# SufficePatch v5.8.0
+# SufficePatch v5.8.1
 
 **Collect the files you need before changing the code.**
 
@@ -11,9 +11,11 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download both skills](dist/suffice-patch-v5.8.0.zip) · [v5.8.0 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.0) · [Validation](evals/V5_8_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.8.1.zip) · [v5.8.1 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.1) · [Validation](evals/V5_8_1_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
 
-**v5.8.0 passed 107/107 repository tests.** The security guide covers 14 controls. Codex and Claude reviewed the guidance through Orca and used both installed skills. The [v5.8 validation record](evals/V5_8_20261222.md) distinguishes checks and observations.
+**v5.8.1 passed all 107 repository tests.** The guide distinguishes images kept on the device
+from server uploads. It explains how to check previews in a browser and verify that saves and deletions survive a reload.
+
 The earlier v5.7.0 passed 190/190 checks. That total covers 107 reproducible repository tests and 83 checks recorded in a separate local QA workspace. The source for those 83 checks is not included in this repository.
 In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
 [Individual results](evals/v5.7.0-checks.json) · [v5.0.0 real-project comparison](evals/V5_EXTERNAL_20261015.en.md)
@@ -33,12 +35,12 @@ alone leaves running services and traffic unchanged.
 | [CSRF protection](skills/suffice-security/references/browser.md#csrf) | Verify requests on the server before writes and preserve state on refusal |
 | [Sessions](skills/suffice-security/references/browser.md#sessions) | Regenerate identifiers on login, invalidate prior state, enforce timeouts and end sessions on logout |
 | [API authorization](skills/suffice-security/references/data.md#authorization) | Enforce role, ownership and tenant boundaries for reads and writes |
-| [Privacy](skills/suffice-security/references/data.md#privacy) | Limit response and export fields and omit or mask sensitive data in logs |
+| [Privacy](skills/suffice-security/references/data.md#privacy) | Limit sensitive fields in responses and logs, handle storage failures and verify selective deletion |
 | [Dependency fixes](skills/suffice-security/references/operations.md#dependencies) | Compare the approved, locked and loaded versions |
-| [File uploads](skills/suffice-security/references/operations.md#uploads) | Validate format and byte count, store privately and clean up after refusal |
+| [File uploads and previews](skills/suffice-security/references/operations.md#uploads) | Check format, size and preview behavior, then validate uploads and clean up temporary files on the server |
 | [Rate limits](skills/suffice-security/references/operations.md#limits) | Return HTTP 429 at exhaustion and resume work when the quota recovers |
 | [Outbound requests](skills/suffice-security/references/network.md#outbound-requests) | Enforce approved destinations, redirects and name resolution before transport |
-| [Response security headers](skills/suffice-security/references/network.md#headers) | Check response-specific headers, staged CSP and the HTTPS scope |
+| [Response security headers](skills/suffice-security/references/network.md#headers) | Check headers for each response, staged CSP, image sources and HTTPS scope |
 | [CORS](skills/suffice-security/references/network.md#cors) | Check approved origins, methods, headers and credential handling |
 | [Recovery and MFA](skills/suffice-security/references/identity.md#recovery-and-mfa) | Verify provider expiry, single use, reauthentication and post-recovery sessions |
 
@@ -98,7 +100,7 @@ parts, then run integration checks when a change affects multiple packages.
 The inspector needs **Python 3.9+, Git and ripgrep (`rg`)**. Your project does not need to use
 Python. No additional Python packages or project dependencies are required.
 
-Extract the [installation ZIP](dist/suffice-patch-v5.8.0.zip), enter its `suffice-patch` folder,
+Extract the [installation ZIP](dist/suffice-patch-v5.8.1.zip), enter its `suffice-patch` folder,
 and run these commands to install both skills side by side for Codex. This replaces
 files with the same names in an existing installation.
 
@@ -114,7 +116,7 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.8.0
+# SufficePatch 5.8.1
 ```
 
 For Claude Code, replace `.agents/skills` with `.claude/skills` in the paths above.
@@ -326,6 +328,8 @@ Staying within collection limits does not establish better performance on large 
 or guarantee discovery of every affected dependency.
 
 ## Update history
+
+- **2026-12-22 · v5.8.1** — Added guidance for checking image previews under enforced CSP, handling local storage failures and verifying deletion after reload. Removed an outdated version from the CLI guide. [Validation](evals/V5_8_1_20261222.md)
 
 - **2026-12-22 · v5.8.0** — Added guidance for outbound requests, response security headers, CORS, and account recovery with MFA. The installation bundle includes both new reference files, and the link checks cover all 14 routes. [Validation](evals/V5_8_20261222.md)
 

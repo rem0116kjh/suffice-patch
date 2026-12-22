@@ -1,4 +1,4 @@
-# CLI and structured output (v5.7.0)
+# CLI and structured output
 
 Run `python3 -B <skill-dir>/scripts/collect_context.py --help` for all flags,
 or `--version` to identify the installed helper. Python 3.9+, Git and ripgrep

@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from context_languages import AnalysisCache, analyze, dart_test_candidates, discover_manifests, language_for, SUPPORTED_SUFFIXES
 from context_git import changed_files, prepare_git
 
-VERSION = '5.5.0'
+VERSION = '5.7.0'
 
 EXCLUDED_DIRS = ('.git', '.agents', '.claude', 'node_modules', 'vendor', '.venv', 'venv',
                  '__pycache__', '.next', '.nuxt', '.cache', '.dart_tool', '.pub-cache', 'dist', 'build', 'target',
@@ -87,6 +87,11 @@ def main():
     parser.add_argument('--include-untracked', action='store_true', help='Also select untracked files with --changed all/worktree')
     parser.add_argument('--format', choices=('text', 'json'), default='text')
     parser.add_argument('--summary', action='store_true', help='Return paths, hashes and notices without source bodies or diffs')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--paths-only', action='store_true',
+                           help='List literal paths or Git changes without source analysis, hashes, diffs or global status')
+    selection.add_argument('--exact-files', action='store_true',
+                           help='Read only named regular files, without Git, imports, manifests or reference search')
     parser.add_argument('--root', type=Path, default=Path.cwd())
     parser.add_argument('--max-files', type=int, default=16)
     parser.add_argument('--max-bytes', type=int, default=40000)
@@ -99,19 +104,34 @@ def main():
         parser.error('provide targets or --changed all/staged/worktree')
     if args.include_untracked and args.changed not in ('all', 'worktree'):
         parser.error('--include-untracked requires --changed all or worktree')
-    root = args.root.resolve()
+    if args.exact_files and args.changed:
+        parser.error('--exact-files requires explicit files and cannot use --changed')
+    if args.paths_only and args.summary:
+        parser.error('--summary reads source to compute hashes and cannot use --paths-only')
+    limited = args.paths_only or args.exact_files
+    if limited and args.symbol:
+        parser.error('--symbol requires content search and cannot be used with --paths-only or --exact-files')
+    try:
+        root = args.root.resolve(strict=True)
+    except (OSError, RuntimeError):
+        parser.error('root must be an existing directory')
     if not root.is_dir():
         parser.error('root must be an existing directory')
     if not math.isfinite(args.search_timeout) or min(args.max_files, args.max_bytes, args.max_search_matches, args.search_timeout) <= 0:
         parser.error('limits must be positive')
+    if args.max_bytes >= sys.maxsize:
+        parser.error(f'--max-bytes must be less than {sys.maxsize}')
     if any(not re.fullmatch(r'[\w$][\w$.-]{0,127}', s) for s in args.symbol):
         parser.error('symbols must be identifiers of at most 128 characters')
     loaded, pending, notices = {}, deque(), []
     seen_paths, seen_files, target_symbols = set(), set(), {}
     remaining = args.max_bytes
-    analysis_cache = AnalysisCache(root)
-    report = {'schema_version': 1, 'version': VERSION, 'root': str(root),
+    mode = 'paths-only' if args.paths_only else 'exact-files' if args.exact_files else 'context'
+    report = {'schema_version': 1, 'version': VERSION, 'root': '.' if limited else str(root),
+              'mode': mode, 'languages': [], 'source_count': 0, 'source_bytes': 0,
               'summary': args.summary, 'file_map': [], 'changes': [], 'sources': [],
+              'limits': {'max_files': args.max_files, 'max_bytes': args.max_bytes,
+                         'max_search_matches': args.max_search_matches, 'search_timeout': args.search_timeout},
               'git': {}, 'search': {}, 'notices': []}
 
     def inside(path):
@@ -127,12 +147,12 @@ def main():
     scopes = []
     for name in args.scope:
         path = inside(root / name)
-        if path is None or not path.is_dir():
+        if path is None or not os.path.isdir(path):
             parser.error('scope must be an existing directory inside root: ' + name)
         if path not in scopes:
             scopes.append(path)
 
-    git = prepare_git(root, bounded_command, notices)
+    git = prepare_git(root, bounded_command, notices) if args.changed or not limited else None
     if args.changed:
         try:
             report['changes'] = changed_files(git, root, scopes, args.changed, args.include_untracked,
@@ -140,7 +160,8 @@ def main():
                                                bounded_command, notices)
         except ValueError as error:
             parser.error(str(error))
-        notices.append('Changed-file selection uses Git status; source bodies are current working-tree files, including unstaged edits.')
+        if not args.paths_only:
+            notices.append('Changed-file selection uses Git status; source bodies are current working-tree files, including unstaged edits.')
         if not report['changes']:
             notices.append('No matching Git changes selected; no repository-wide source fallback.')
 
@@ -151,27 +172,36 @@ def main():
         resolved = inside(path)
         if resolved is None:
             notices.append(f'Outside root, not read: {path}')
-        elif resolved not in seen_files and resolved.is_file():
+        elif resolved not in seen_files and os.path.isfile(resolved):
             seen_files.add(resolved)
             pending.append((resolved, reason))
 
     def resolve_target(name):
         direct = inside(root / name)
-        if direct and direct.exists():
+        if direct and os.path.exists(direct):
             return direct
         parts = name.split('.')
+        # Never reinterpret a missing filename as a different Python source.
+        if limited or Path(name).suffix.lower() in SUPPORTED_SUFFIXES or not all(p.isidentifier() for p in parts):
+            return None
         for size in range(len(parts), 0, -1):
             for base_dir in (root, root / 'src'):
                 base = base_dir.joinpath(*parts[:size])
                 for candidate in (base.with_suffix('.py'), base / '__init__.py'):
                     found = inside(candidate)
-                    if found and found.is_file():
+                    if found and os.path.isfile(found):
                         return found
         return None
 
     targets, directories = [], []
     for name in args.targets:
         target = resolve_target(name)
+        if limited:
+            if target is None or target != root / name:
+                parser.error('limited modes require existing literal paths inside root without symlinks or ".."')
+            if args.exact_files or not target.is_dir():
+                if not target.is_file() or (scopes and not any(target.is_relative_to(p) for p in scopes)):
+                    parser.error('expected a regular file inside the requested scope')
         if target is None:
             notices.append(f'Target not found inside root: {name}')
         elif target.is_dir():
@@ -179,20 +209,6 @@ def main():
                 directories.append(target)
         elif target not in targets:
             targets.append(target)
-    explicit_targets = set(targets)
-    changed_paths = []
-    for change in report['changes']:
-        for name in (change['path'], change['original_path']):
-            if name is None:
-                continue
-            path = root / name
-            changed_paths.append(name)
-            if path.is_dir():
-                notices.append('Changed directory/submodule not loaded: ' + name)
-            elif path not in targets:
-                targets.append(path)
-                if not path.is_file():
-                    notices.append('Deleted or missing changed source; inspect its diff and references: ' + name)
     if not targets and not directories and not args.changed:
         parser.error('; '.join(notices))
 
@@ -223,11 +239,13 @@ def main():
         if len(paths) > args.max_search_matches:
             overflow = True
         if overflow:
-            notices.append(f'{label} limit reached; only up to {args.max_search_matches} candidates retained. Narrow --scope or --symbol.')
+            hint = 'Narrow --scope.' if '--files' in command else 'Narrow --scope or --symbol.'
+            notices.append(f'{label} limit reached; only up to {args.max_search_matches} candidates retained. {hint}')
         if timed_out:
             notices.append(f'{label} timed out; results are incomplete. Narrow --scope.')
         if code not in (0, 1) and not (overflow or timed_out):
-            notices.append(label + ' failed: ' + error.decode(errors='replace')[:300])
+            detail = f'exit {code}' if limited else error.decode(errors='replace')[:300]
+            notices.append(label + ' failed: ' + detail)
         return sorted(paths[:args.max_search_matches])
 
     if directories:
@@ -237,12 +255,38 @@ def main():
             report['file_map'] = [relative(path) for path in search_paths(command, 'File discovery')]
             notices.append('Directory target: choose specific files from the map and run again; no directory contents were loaded automatically.')
         else:
-            notices.append('Directory targets and scopes do not overlap. The file map is empty.')
+            notices.append('Directory targets and scopes do not overlap. No directory entries were added.')
+
+    if args.paths_only:
+        # Git records already carry status and rename information. Keep them separate
+        # from the map so even a deleted path needs no corresponding file read.
+        paths = list(dict.fromkeys([*map(relative, targets), *report['file_map']]))
+        if len(paths) > args.max_search_matches:
+            notices.append('File map limit reached. Narrow the targets or scope.')
+        report['file_map'] = paths[:args.max_search_matches]
+        notices.append('Paths only. No source bodies, hashes or diffs collected. Filenames may be sensitive.')
+        return emit_report(report, notices, args.format, show_map=bool(args.targets))
+
+    explicit_targets = set(targets)
+    changed_paths = []
+    for change in report['changes']:
+        for name in (change['path'], change['original_path']):
+            if name is None:
+                continue
+            path = root / name
+            changed_paths.append(name)
+            if path.is_dir():
+                notices.append('Changed directory/submodule not loaded: ' + name)
+            elif path not in targets:
+                targets.append(path)
+                if not path.is_file():
+                    notices.append('Deleted or missing changed source; inspect its diff and references: ' + name)
 
     # Explicit targets get priority; scoped discovery never silently expands them.
     for target in targets:
         add(target, 'requested target' if target in explicit_targets else 'Git changed target')
-    for target in targets:
+
+    def add_related(target):
         for directory in [target.parent, *target.parent.parents]:
             if not directory.is_relative_to(root):
                 break
@@ -255,6 +299,11 @@ def main():
                 if not scopes or any(test.is_relative_to(scope) for scope in scopes):
                     add(test, 'Dart test candidate')
 
+    if not args.exact_files:
+        analysis_cache = AnalysisCache(root)
+        for target in targets:
+            add_related(target)
+
     def drain():
         nonlocal remaining
         while pending:
@@ -264,12 +313,17 @@ def main():
             path, reason = pending.popleft()
             try:
                 with path.open('rb') as stream:
-                    raw = stream.read(remaining + 1)
+                    # Size the allocation to the actual file even for large user budgets.
+                    size = os.fstat(stream.fileno()).st_size
+                    if size > remaining:
+                        notices.append(f'Byte limit: source omitted, not truncated: {relative(path)}')
+                        continue
+                    raw = stream.read(size + 1)
             except OSError as error:
                 notices.append(f'Source unavailable: {relative(path)} ({type(error).__name__})')
                 continue
-            if len(raw) > remaining:
-                notices.append(f'Byte limit: source omitted, not truncated: {relative(path)}')
+            if len(raw) != size:
+                notices.append(f'Source size changed during read, omitted: {relative(path)}')
                 continue
             if b'\0' in raw:
                 notices.append(f'Binary source omitted: {relative(path)}')
@@ -281,6 +335,8 @@ def main():
                 continue
             remaining -= len(raw)
             loaded[path] = (source, reason, hashlib.sha256(raw).hexdigest())
+            if args.exact_files:
+                continue
             symbols, imports, warnings = analyze(path, source, root, cache=analysis_cache)
             if path in targets:
                 target_symbols[path] = symbols
@@ -289,7 +345,7 @@ def main():
                 add(dependency, 'local import')
 
     drain()
-    if targets:
+    if targets and not args.exact_files:
         symbols = set(args.symbol)
         if not symbols:
             for path in targets:
@@ -301,14 +357,15 @@ def main():
             notices.append('Symbol limit reached; searching 32 identifiers. Use --symbol for a specific operation.')
         symbols = sorted(symbols)[:32]
         if len(loaded) >= args.max_files or remaining == 0:
-            notices.append('File limit reached; caller/test search skipped. Additional context may exist.')
+            limit = 'Byte' if remaining == 0 else 'File'
+            notices.append(f'{limit} limit reached; caller/test search skipped. Additional context may exist.')
         elif symbols:
             pattern = r'(^|[^\w$])(?:' + '|'.join(re.escape(s) for s in symbols) + r')([^\w$]|$)'
-            command = ['rg', '--no-config', '--hidden', '-l', '--null']
-            for suffix in sorted(SUPPORTED_SUFFIXES):
-                command += ['--glob', '*' + suffix]
-            command += ['--glob', 'Dockerfile', '--glob', 'Makefile', *rg_base()[3:], '--', pattern,
-                        *[relative(p) for p in (scopes or [root])]]
+            # Positive --glob overrides ignore files. A type keeps ignore rules in force.
+            suffixes = ','.join(sorted(s[1:] for s in SUPPORTED_SUFFIXES))
+            command = [*rg_base(), '-l', '--null', '--type-add', 'suffice:*.{' + suffixes + '}',
+                       '--type-add', 'suffice:Dockerfile', '--type-add', 'suffice:Makefile',
+                       '--type', 'suffice', '--', pattern, *map(relative, scopes or [root])]
             matches = search_paths(command, 'Caller/test search')
             for path in matches:
                 add(path, 'matching caller or test; textual match')
@@ -319,8 +376,6 @@ def main():
     report['source_count'] = len(loaded)
     report['source_bytes'] = args.max_bytes - remaining
     report['languages'] = sorted({language_for(p) for p in targets})
-    report['limits'] = {'max_files': args.max_files, 'max_bytes': args.max_bytes,
-                        'max_search_matches': args.max_search_matches, 'search_timeout': args.search_timeout}
     for path, (source, reason, digest) in loaded.items():
         item = {'path': relative(path), 'reason': reason, 'sha256': digest,
                 'language': language_for(path), 'bytes': len(source.encode('utf-8'))}
@@ -329,7 +384,9 @@ def main():
         report['sources'].append(item)
 
     git_paths = list(dict.fromkeys([*[relative(p) for p in loaded], *changed_paths]))
-    if git is not None and git_paths:
+    if args.exact_files:
+        notices.append('Exact files only. Git and automatic discovery skipped. Current files may contain private data.')
+    elif git is not None and git_paths:
         commands = [('GIT STATUS', [*git, 'status', '--short', '--ignore-submodules=all', '--', '.'])]
         if args.summary:
             notices.append('Summary mode: source bodies and Git diffs omitted; request full context before editing.')
@@ -349,7 +406,17 @@ def main():
                 notices.append(title + ' unavailable: ' + type(error).__name__)
     elif not git_paths:
         notices.append('Git inspection skipped: no source loaded; no repository-wide fallback.')
-    notices.append('References are textual candidates, not a complete call graph. Dynamic imports, aliases, generated code, and external packages may need targeted follow-up.')
+    if not args.exact_files:
+        notices.append('References are textual candidates, not a complete call graph. Dynamic imports, aliases, generated code, and external packages may need targeted follow-up.')
+    emit_report(report, notices, args.format, show_map=bool(directories))
+
+
+def single_line(text):
+    """Keep control characters in path and notice fields from creating extra lines."""
+    return text if text.isprintable() else json.dumps(text, ensure_ascii=True)
+
+
+def emit_report(report, notices, output_format, *, show_map):
     notice_budget = 6000
     for notice in dict.fromkeys(notices):
         text = notice[:500]
@@ -358,30 +425,31 @@ def main():
             break
         report['notices'].append(text)
         notice_budget -= len(text) + 1
-    if args.format == 'json':
+    if output_format == 'json':
         # ASCII escaping also round-trips filesystem names containing surrogate bytes.
         print(json.dumps(report, ensure_ascii=True, separators=(',', ':')))
         return
-    if directories:
+    if show_map:
         print('FILE MAP (bounded paths; contents are not loaded):')
         for path in report['file_map']:
-            print('PATH: ' + path[:400])
+            print('PATH: ' + single_line(path[:400]))
     for change in report['changes']:
-        print('CHANGE: ' + change['status'] + ' ' + json.dumps(change['path'], ensure_ascii=True))
+        suffix = ' from ' + json.dumps(change['original_path']) if change['original_path'] else ''
+        print('CHANGE: ' + change['status'] + ' ' + json.dumps(change['path']) + suffix)
     if 'matching_files' in report['search']:
         print(f"Caller/test search: {report['search']['matching_files']} matching files (textual, not a complete call graph).")
-    print(f"ROOT: {root}\nSources returned: {len(loaded)}; source bytes: {report['source_bytes']}")
-    if targets:
+    print(f"ROOT: {single_line(report['root'])}\nSources returned: {report['source_count']}; source bytes: {report['source_bytes']}")
+    if report['languages']:
         print('Languages: ' + ', '.join(report['languages']))
     for item in report['sources']:
-        print(f"\nFILE: {item['path']} | {item['reason']} | SHA256: {item['sha256']}")
+        print(f"\nFILE: {single_line(item['path'])} | {item['reason']} | SHA256: {item['sha256']}")
         if 'content' in item:
             print(item['content'])
     for title, item in report['git'].items():
         print(f"\n{title}:\n{item['output']}")
     print('\nLIMITS / FOLLOW-UP:')
     for notice in report['notices']:
-        print(notice)
+        print(single_line(notice))
 
 
 if __name__ == '__main__':

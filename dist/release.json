@@ -1,17 +1,24 @@
 {
-  "version": "5.5.0",
+  "version": "5.7.0",
   "schema_version": 1,
-  "date": "2026-11-19",
+  "date": "2026-12-22",
   "files": {
-    "SKILL.md": "b8da976394c4af12f3c72fceb4b05c630bfe9d485938f3d1b18332b2ef0451de",
-    "scripts/collect_context.py": "d68ef243d9bc3ea303447b2ab3143a0c9d325a20d429adfda0f5b81e0bc380c9",
+    "SKILL.md": "86a38c72b79a99429b435c72d56042fcd517e0ae87a880033d39492169bd812b",
+    "scripts/collect_context.py": "b53e7f03baabade0e75f00b03d545a55f08a9912c8310215a0ac1f8f64d4128d",
     "scripts/context_git.py": "96ab689b7805b22f7d4bb941b6382c84d0e389e223433f7b08f94e41b4d74105",
-    "scripts/context_languages.py": "da4cde3ec09f6c4541ed2de7f72be836d311b2dc044871491e370257cf38bae1",
-    "references/cli.md": "7e5b53c886bc9c352944884ad111b89f1cc16377a33cb2c0b02a1e507d4df661"
+    "scripts/context_languages.py": "01facc36507f23bb475c4d9dd2a09b9baf5238233ce8d17b5eb7e8c51cd9224e",
+    "references/cli.md": "d59744ece3342980ce3f0e78bc0497c19285dc3cda7fa3373c28ebba003b5246",
+    "skills/suffice-security/SKILL.md": "84a1c4bad416d90447dd3d88abb8afcc8063c65cb195468bc4e77314229ad45a",
+    "skills/suffice-security/agents/openai.yaml": "eb6b9909edb4abf55c4d18362225c07e36e062e40f8eb3b76b836c28d56edc46",
+    "skills/suffice-security/references/browser.md": "f826d7c90e7b1c9b1ca071744a6bde34b15ded33740764f1865b3fcbedceeb08",
+    "skills/suffice-security/references/data.md": "cccccc455004db476d8f7e674a5cea780e391167aaf4599c16b15fd996c384f6",
+    "skills/suffice-security/references/operations.md": "66c1bb8e1d016ecd5593b1df8761479378c98b8298b6b6f467ecccea63624762"
   },
   "archives": {
+    "suffice-patch-v5.7.0.zip": "33e727ce33c1ea93d5fffc5867247c400c1f8cc2e1fe8b561720fd549b1638d5",
+    "suffice-patch.zip": "33e727ce33c1ea93d5fffc5867247c400c1f8cc2e1fe8b561720fd549b1638d5",
+    "suffice-patch-v5.6.0.zip": "483bcbd83c43af9493507d3dda576fc642095556e1a9fbad953aed12006ed7c6",
     "suffice-patch-v5.5.0.zip": "bb3910ad34d4cbe81c0ab8f1b1873919438d0dec7ab80cfa0120819c8de0bd71",
-    "suffice-patch.zip": "bb3910ad34d4cbe81c0ab8f1b1873919438d0dec7ab80cfa0120819c8de0bd71",
     "suffice-patch-v5.0.1.zip": "526589413ea0efe1063db9a359b7716065fbbe4c6348253d610140a87601acb3",
     "suffice-patch-v5.0.0.zip": "576accefd47677269d074b5de14ff2ee7fa5e39aa6cb3b7f85945ba1af7f7438",
     "suffice-patch-v4.zip": "c7f11aa2797684514c4396e22eb0b77e2eeb9f61b0d1d7ee0d616bee24e599ff"

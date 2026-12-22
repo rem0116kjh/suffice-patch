@@ -216,6 +216,22 @@ import 'dart:core';
                                      "packages/web/tests/format.spec.ts", "packages/web/package.json", "packages/web/tsconfig.json"])
         self.assert_budget(result)
 
+    def test_deep_package_metadata_does_not_stop_other_imports(self):
+        self.write("app/start.js", 'import "./widget";\nimport "./helper.js";\n')
+        self.write("app/widget/package.json", "[" * 19000 + "0" + "]" * 19000)
+        self.write("app/helper.js", "export const working = true;\n")
+        result = self.run_helper("app/start.js")
+        self.assert_context(result, ["app/start.js", "app/helper.js"])
+        self.assertIn("unresolved", result.stdout)
+
+    def test_overlong_import_does_not_stop_other_imports(self):
+        long_name = 'x' * 300
+        self.write('app/start.js', f'import "./{long_name}";\nimport "./helper.js";\n')
+        self.write('app/helper.js', 'export const working = true;\n')
+        result = self.run_helper('app/start.js')
+        self.assert_context(result, ['app/start.js', 'app/helper.js'])
+        self.assertIn('unresolved', result.stdout)
+
     def test_javascript_require_dynamic_import_and_reexport(self):
         self.write("apps/node/package.json", '{"name":"node-fixture","type":"module"}\n')
         self.write("apps/node/src/entry.js", 'export {name} from "./name.mjs";\nexport async function load() { return import("./lazy.mjs"); }\n')

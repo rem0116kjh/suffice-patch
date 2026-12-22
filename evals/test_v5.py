@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import shlex
 import runpy
 import subprocess
@@ -15,7 +16,7 @@ from unittest import mock
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/collect_context.py'
 
 
-class V5Tests(unittest.TestCase):
+class RepositoryCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='suffice-v5-')
         self.addCleanup(temp.cleanup)
@@ -50,11 +51,57 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(result.stderr, '')
         return json.loads(result.stdout)
 
+
+class V5Tests(RepositoryCase):
     def test_version_and_invalid_combinations(self):
-        self.assertEqual(self.run_cli('--version').stdout.strip(), 'SufficePatch 5.5.0')
+        # Compare against the installed skill, including when testing an older ZIP.
+        skill = (SCRIPT.parents[1] / 'SKILL.md').read_text(encoding='utf-8')
+        version = re.search(r'^  version: "(\d+\.\d+\.\d+)"$', skill, re.MULTILINE)
+        self.assertIsNotNone(version)
+        self.assertEqual(self.run_cli('--version').stdout.strip(), 'SufficePatch ' + version[1])
         for args in [(), ('--include-untracked', 'AGENTS.md'),
-                     ('--changed', 'staged', '--include-untracked')]:
+                     ('--changed', 'staged', '--include-untracked'),
+                     ('AGENTS.md', '--max-bytes', str(1 << 80))]:
             self.assertEqual(self.run_cli(*args).returncode, 2)
+
+    def test_missing_filename_does_not_select_a_python_file_with_the_same_stem(self):
+        self.write('app/cost.py', 'def total(): return 100\n')
+        self.write('cost.py', 'def total(): return 200\n')
+        for name in ('app/cost.ts', 'cost.js', 'app/cost.missing'):
+            with self.subTest(name=name):
+                result = self.run_cli(name)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+        self.assertEqual(self.report('app.cost.total')['sources'][0]['path'], 'app/cost.py')
+
+    def test_reference_search_respects_ignored_files(self):
+        self.write('.gitignore', 'app/local.py\n')
+        self.write('.ignore', 'app/extra.py\n')
+        self.write('app/cost.py', 'def compute_total(): return 5\n')
+        for caller in ('test_cost', 'local', 'extra'):
+            self.write('app/' + caller + '.py', 'compute_total()\n')
+        report = self.report('app/cost.py', '--scope', 'app')
+        self.assertEqual({s['path'] for s in report['sources']},
+                         {'AGENTS.md', 'app/cost.py', 'app/test_cost.py'})
+        self.assertEqual(self.report('app/local.py')['sources'][0]['path'], 'app/local.py')
+
+    def test_exact_byte_limit_is_reported_as_bytes(self):
+        self.write('AGENTS.md', 'a')
+        report = self.report('AGENTS.md', '--max-bytes', '1')
+        self.assertEqual(report['source_bytes'], 1)
+        self.assertTrue(any('Byte limit' in n and 'search skipped' in n for n in report['notices']))
+
+    def test_large_valid_budget_on_a_small_file(self):
+        result = self.report('AGENTS.md', '--max-bytes', str(sys.maxsize - 1))
+        self.assertEqual(result['sources'][0]['content'], 'Preserve user work.\n')
+
+    def test_overlong_file_or_scope_returns_a_cli_error(self):
+        too_long = 'x' * 300 + '.py'
+        for args in [(too_long,), ('--exact-files', too_long), ('AGENTS.md', '--scope', too_long)]:
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn('Traceback', result.stderr)
 
     def test_json_contents_hashes_and_summary_equivalence(self):
         self.write('quote.py', 'def quote():\n    return "한글"\n' + '# body sentinel\n' * 300)
@@ -254,6 +301,135 @@ class V5Tests(unittest.TestCase):
         report = json.loads(output.getvalue())
         self.assertEqual(len([s for s in report['sources'] if s['path'].endswith('.go')]), 10)
         self.assertLessEqual(len(reads), 2, 'Manifest should be read for source output and once for import hints')
+
+
+class PrivacyModeTests(RepositoryCase):
+    def test_inventory_does_not_open_sources_or_invoke_content_tools(self):
+        self.write('app/main.py', 'import helpers\n')
+        self.write('app/helpers.py', 'PRIVATE_FIXTURE = True\n')
+        self.write('app/pyproject.toml', '[project]\n')
+        original_open, original_popen = Path.open, subprocess.Popen
+        commands, opened = [], []
+
+        def record_open(path, *args, **kwargs):
+            if path.is_relative_to(self.root):
+                opened.append(str(path))
+            return original_open(path, *args, **kwargs)
+
+        def record_command(command, *args, **kwargs):
+            commands.append(command)
+            return original_popen(command, *args, **kwargs)
+
+        output = io.StringIO()
+        command = [str(SCRIPT), '--root', str(self.root), '--paths-only', '--format', 'json',
+                   'app/main.py', '.', '--scope', 'app']
+        with mock.patch.object(Path, 'open', record_open), mock.patch.object(subprocess, 'Popen', record_command), \
+                mock.patch.object(sys, 'argv', command), redirect_stdout(output):
+            runpy.run_path(str(SCRIPT), run_name='__main__')
+        report = json.loads(output.getvalue())
+        self.assertEqual(opened, [])
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][0], 'rg')
+        self.assertIn('--files', commands[0])
+        self.assertEqual(report['file_map'], ['app/main.py', 'app/helpers.py', 'app/pyproject.toml'])
+        self.assertEqual(report['mode'], 'paths-only')
+        self.assertEqual(report['sources'], [])
+        self.assertEqual(report['source_bytes'], 0)
+        self.assertEqual(report['source_count'], 0)
+        self.assertEqual(report['search'], {})
+        self.assertEqual(report['git'], {})
+        self.assertNotIn(str(self.root), output.getvalue())
+
+    def test_inventory_scopes_changes_without_status_hashes_bodies_or_diffs(self):
+        old = 'OLD_VALUE\n'
+        new = 'NEW_VALUE\n'
+        self.write('app/.env', old)
+        self.write('app/gone.txt', old)
+        self.write('other/notes.txt', old)
+        self.commit()
+        self.write('app/.env', new)
+        (self.root / 'app/gone.txt').unlink()
+        self.write('other/notes.txt', new)
+        self.write('app/draft.txt', new)
+        args = ('--paths-only', '--changed', 'all', '--include-untracked', '--scope', 'app')
+        report = self.report(*args)
+        self.assertEqual({c['path'] for c in report['changes']}, {'app/.env', 'app/gone.txt', 'app/draft.txt'})
+        self.assertEqual(report['file_map'], [])
+        self.assertEqual(report['git'], {})
+        self.assertEqual(report['sources'], [])
+        text = self.run_cli(*args).stdout
+        self.assertIn('app/gone.txt', text)
+        for private in (str(self.root), 'other/notes.txt', 'OLD_VALUE', 'NEW_VALUE',
+                        hashlib.sha256(new.encode()).hexdigest()):
+            self.assertNotIn(private, text + json.dumps(report))
+
+    def test_inventory_rename_and_limit(self):
+        self.write('before.txt', 'unchanged\n')
+        self.commit()
+        self.git('mv', 'before.txt', 'new name\nnext.txt')
+        report = self.report('--paths-only', '--changed', 'staged')
+        self.assertEqual(report['changes'][0]['original_path'], 'before.txt')
+        self.assertEqual(report['changes'][0]['path'], 'new name\nnext.txt')
+        self.assertIn('before.txt', self.run_cli('--paths-only', '--changed', 'staged').stdout)
+        args = ('--paths-only', 'new name\nnext.txt', '.', '--max-search-matches', '1')
+        self.assertEqual(self.report(*args)['file_map'], ['new name\nnext.txt'])
+        text = self.run_cli(*args).stdout
+        self.assertNotIn('new name\nnext.txt', text)
+        self.assertNotIn('--symbol', text)
+
+    def test_exact_files_omits_every_implicit_source_and_git(self):
+        self.write('src/item.py', 'OLD_ITEM = 0\n')
+        self.write('src/names.py', 'PRIVATE_NAME = 1\n')
+        self.write('src/test_item.py', 'from item import price\n')
+        self.write('src/pyproject.toml', '[project]\n')
+        self.commit()
+        current = 'from names import price\n'
+        self.write('src/item.py', current)
+        args = ('--exact-files', 'src/item.py', 'src/item.py', '--scope', 'src')
+        full = self.report(*args)
+        self.assertEqual(full['mode'], 'exact-files')
+        self.assertEqual([s['path'] for s in full['sources']], ['src/item.py'])
+        self.assertEqual(full['sources'][0]['content'], current)
+        self.assertEqual(full['git'], {})
+        self.assertEqual(full['search'], {})
+        self.assertNotIn('OLD_ITEM', json.dumps(full))
+        self.assertNotIn(str(self.root), json.dumps(full))
+        short = self.report(*args, '--summary')
+        self.assertNotIn('content', short['sources'][0])
+        self.assertEqual(short['sources'][0]['sha256'], hashlib.sha256(current.encode()).hexdigest())
+        self.assertEqual(self.report(*args, '--max-bytes', '3')['sources'], [])
+
+    def test_limited_modes_reject_ambiguous_input_before_emitting_any_source(self):
+        main = self.write('src/main.py', 'SECRET_FIXTURE = 7\n')
+        (self.root / 'alias.py').symlink_to(main)
+        for extra in [('--paths-only', '--exact-files'), ('--paths-only', '--summary'),
+                      ('--exact-files', '--changed', 'all'), ('--exact-files', 'src'),
+                      ('--exact-files', 'alias.py'), ('--paths-only', '--symbol', 'main'),
+                      ('--exact-files', '--symbol', 'main'), ('--exact-files', 'src.main'),
+                      ('--exact-files', '--scope', 'src'), ('--paths-only', '--scope', 'src')]:
+            with self.subTest(args=extra):
+                result = self.run_cli('AGENTS.md', *extra)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+
+    def test_exact_read_never_runs_external_tools_or_opens_related_files(self):
+        self.write('main.go', 'package main\nimport "example.test/app/util"\n')
+        self.write('go.mod', 'module example.test/app\n')
+        self.write('util/lib.go', 'package util\n')
+        opened = []
+        original_open = Path.open
+
+        def record_open(path, *args, **kwargs):
+            if path.is_relative_to(self.root):
+                opened.append(path.relative_to(self.root).as_posix())
+            return original_open(path, *args, **kwargs)
+
+        command = [str(SCRIPT), '--root', str(self.root), '--exact-files', 'main.go']
+        with mock.patch.object(Path, 'open', record_open), mock.patch.object(subprocess, 'Popen') as popen, \
+                mock.patch.object(sys, 'argv', command), redirect_stdout(io.StringIO()):
+            runpy.run_path(str(SCRIPT), run_name='__main__')
+        self.assertEqual(opened, ['main.go'])
+        popen.assert_not_called()
 
 
 if __name__ == '__main__':

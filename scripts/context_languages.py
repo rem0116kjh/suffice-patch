@@ -102,7 +102,7 @@ def discover_manifests(path: Path, root: Path) -> list[Path]:
     for directory in _parents(path, root):
         for name in names:
             candidate = _inside(directory / name, root)
-            if candidate and candidate != path and candidate.is_file() and candidate not in found:
+            if candidate and candidate != path and os.path.isfile(candidate) and candidate not in found:
                 found.append(candidate)
                 if len(found) >= MAX_IMPORT_CANDIDATES:
                     return found
@@ -136,7 +136,8 @@ class _Scan:
     def existing(self, path):
         if path not in self.path_cache:
             safe = _inside(path, self.root)
-            self.path_cache[path] = safe if safe and safe.is_file() else None
+            # Path.is_file() on older Python can raise for an overlong import.
+            self.path_cache[path] = safe if safe and os.path.isfile(safe) else None
         return self.path_cache[path]
 
     def add(self, path):
@@ -339,8 +340,8 @@ def _javascript(scan, source):
                         value = package.get(field)
                         if isinstance(value, str) and scan.add(base / value):
                             return True
-            except ValueError:
-                scan.note("Local package.json is not valid JSON; package entry points were not resolved.")
+            except (ValueError, RecursionError):
+                scan.note("Local package.json could not be parsed. Package entry points were not resolved.")
         return False
 
     for index, match in enumerate(re.finditer(pattern, source)):
@@ -483,7 +484,7 @@ def dart_test_candidates(path, package, root):
     for directory in ("test", "integration_test"):
         for name in names:
             candidate = _inside(package / directory / name, root)
-            if candidate and candidate.is_relative_to(package / directory) and candidate.is_file():
+            if candidate and candidate.is_relative_to(package / directory) and os.path.isfile(candidate):
                 yield candidate
 
 

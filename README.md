@@ -1,6 +1,6 @@
 한국어 · [English](README.en.md)
 
-# SufficePatch v5.5.0
+# SufficePatch v5.7.0
 
 **코드를 고치기 전에, 필요한 파일부터 모으세요.**
 
@@ -11,7 +11,49 @@ Git 변경 내역을 제한된 범위로 모아 주는 스킬입니다. 요청�
 작은 버그 수정부터 모노레포의 패키지별 작업까지 사용할 수 있습니다. 수집기는 읽기
 전용으로 동작하며, 코드 수정과 테스트 실행은 AI 에이전트가 프로젝트의 도구로 수행합니다.
 
-[v5.5.0 설치 ZIP](dist/suffice-patch-v5.5.0.zip) · [실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md) · [기능 검증](evals/V5_20261015.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
+[두 스킬 설치 ZIP](dist/suffice-patch-v5.7.0.zip) · [v5.7.0 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [검증 기록](evals/V5_7_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
+
+**190/190 검사 통과** · 저장소 테스트 107개와 별도 로컬 검사 83개를 합산했습니다.
+Orca에서 Codex가 만든 가상 예제를 Claude가 독립적으로 검토했습니다. Chrome에서는 설정을 저장하고 새 탭을 열어 화면에 저장값이 표시되는지 확인했습니다.
+[검사별 결과](evals/v5.7.0-checks.json) · [v5.0.0 실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md)
+
+## 웹 보안 10개 항목 적용하기
+
+설치 ZIP에는 코드 수집용 `suffice-patch`와 웹 보안 작업용 [`suffice-security`](skills/suffice-security/SKILL.md)가 함께 들어 있습니다.
+보안 스킬을 호출하면 에이전트가 요청에 해당하는 지침을 읽고 프로젝트의 프레임워크에 맞춰 코드를 수정하고 테스트합니다.
+설치만으로 실행 중인 서비스의 설정이 바뀌거나 요청이 차단되지는 않습니다.
+
+| 적용 항목 | 구현 후 확인할 동작 |
+|---|---|
+| [쿠키 보안](skills/suffice-security/references/browser.md#cookies) | 로그인 쿠키의 `Secure`, `HttpOnly`, `SameSite`와 전송 범위 확인 |
+| [SQL 인젝션 예방](skills/suffice-security/references/data.md#sql) | 입력값을 매개변수로 전달하고 허용된 정렬 기준만 선택 |
+| [XSS 예방](skills/suffice-security/references/browser.md#xss) | 일반 텍스트는 문자 그대로 표시하고 서식이 필요한 영역은 허용한 HTML만 렌더링 |
+| [CSRF 방어](skills/suffice-security/references/browser.md#csrf) | 서버에서 검증한 요청만 저장하고 거부 시 원본 유지 |
+| [세션 관리](skills/suffice-security/references/browser.md#sessions) | 로그인 후 갱신, 유휴·최대 만료 시간과 로그아웃 시 서버 무효화 확인 |
+| [API 접근 권한](skills/suffice-security/references/data.md#authorization) | 역할·소유자·조직에 따른 조회 및 변경 범위 확인 |
+| [개인정보 보호](skills/suffice-security/references/data.md#privacy) | 응답·내보내기 필드 제한과 정상·오류 로그의 민감정보 제외 또는 마스킹 |
+| [의존성 패치](skills/suffice-security/references/operations.md#dependencies) | 승인된 수정 버전, 잠금 파일, 실제 로드된 버전 대조 |
+| [파일 업로드](skills/suffice-security/references/operations.md#uploads) | 형식·실제 크기 검사, 비공개 저장, 거부 시 임시 파일 정리 |
+| [요청 횟수 제한](skills/suffice-security/references/operations.md#limits) | 한도 초과 시 HTTP 429 응답과 제한 해제 후 정상 처리 확인 |
+
+```text
+$suffice-security 로그인 세션 쿠키를 HTTPS 전용으로 설정하고 로그아웃 시 서버 세션도 종료해줘.
+검색 쿼리는 입력값을 매개변수로 전달하고 정렬은 날짜와 금액만 허용해줘.
+가상 데이터로 각 동작을 테스트하고 확인하지 못한 부분도 알려줘.
+```
+
+### 보안 수정에 필요한 파일만 읽기
+
+먼저 `--paths-only`로 경로와 변경 상태를 확인합니다. 이후 `--exact-files`로 지정한 파일만
+읽으면 관련 파일 탐색과 Git 출력이 생략됩니다. 일반 `--summary`는 파일을 읽어 해시를 계산합니다.
+**파일 이름에도 개인정보가 있을 수 있고, 지정한 파일의 본문은 자동으로 가려지지 않습니다.**
+실제 키, 사용자 기록, 운영 로그는 입력에서 제외하세요.
+
+```sh
+PATCH="$HOME/.agents/skills/suffice-patch"
+python3 -B "$PATCH/scripts/collect_context.py" --paths-only --changed all --scope app
+python3 -B "$PATCH/scripts/collect_context.py" --exact-files app/handler.py app/test_handler.py --scope app
+```
 
 ## v5.5.0에서 Flutter 위젯의 관련 파일 찾기
 
@@ -36,7 +78,9 @@ $suffice-patch shop/lib/src/cart_badge.dart의 배지 문구를 만드는 코드
 | 특정 함수나 파일의 버그 수정 | 파일 경로를 지정 | 소스, 로컬 의존성, 참조·테스트 후보 |
 | 이미 수정한 코드 확인 | `--changed all` 또는 `--changed staged` | 변경 경로와 현재 소스, 스테이징 전후 diff |
 | 큰 모노레포 탐색 | `--scope packages/web` | 선택한 패키지의 파일 지도와 참조 후보 |
-| 먼저 범위만 파악 | `--summary` | 본문 없이 경로·해시·수집 한도와 누락 안내 |
+| 경로만 확인 | `--paths-only` | 소스 분석과 해시 계산 없이 경로·변경 상태 확인 |
+| 선택한 파일만 읽기 | `--exact-files` | 자동 탐색과 Git 출력 없이 지정한 현재 파일만 수집 |
+| 파일 해시 비교 | `--summary` | 본문 없이 경로·해시·수집 한도와 누락 안내 |
 | 다른 도구와 연결 | `--format json` | 스키마 버전이 있는 구조화된 결과 |
 
 한 번의 수집으로 저장소 전체의 영향을 알아내지는 않습니다. 범위를 나누어 필요한
@@ -47,16 +91,22 @@ $suffice-patch shop/lib/src/cart_badge.dart의 배지 문구를 만드는 코드
 실행에는 **Python 3.9 이상, Git, ripgrep(`rg`)**이 필요합니다. 대상 프로젝트가 Python일
 필요는 없으며, 별도 Python 패키지나 프로젝트 의존성을 설치하지 않습니다.
 
-[설치 ZIP](dist/suffice-patch-v5.5.0.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
-실행하면 Codex에 설치됩니다. 지침·도우미 3개·CLI 참조 문서, 총 5파일을 함께 복사합니다.
+[설치 ZIP](dist/suffice-patch-v5.7.0.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
+실행하면 Codex에 두 스킬이 나란히 설치됩니다. 기존 설치본의 같은 이름 파일은 교체됩니다.
 
 ```sh
-mkdir -p "$HOME/.agents/skills/suffice-patch/scripts" "$HOME/.agents/skills/suffice-patch/references"
-cp SKILL.md "$HOME/.agents/skills/suffice-patch/SKILL.md"
-cp scripts/*.py "$HOME/.agents/skills/suffice-patch/scripts/"
-cp references/cli.md "$HOME/.agents/skills/suffice-patch/references/"
-python3 -B "$HOME/.agents/skills/suffice-patch/scripts/collect_context.py" --version
-# SufficePatch 5.5.0
+SKILLS="$HOME/.agents/skills"
+PATCH="$SKILLS/suffice-patch"
+SECURITY="$SKILLS/suffice-security"
+mkdir -p "$PATCH/scripts" "$PATCH/references" "$SECURITY/agents" "$SECURITY/references"
+cp SKILL.md "$PATCH/"
+cp scripts/collect_context.py scripts/context_git.py scripts/context_languages.py "$PATCH/scripts/"
+cp references/cli.md "$PATCH/references/"
+cp skills/suffice-security/SKILL.md "$SECURITY/"
+cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
+cp skills/suffice-security/references/*.md "$SECURITY/references/"
+python3 -B "$PATCH/scripts/collect_context.py" --version
+# SufficePatch 5.7.0
 ```
 
 Claude Code에 설치할 때는 위 경로의 `.agents/skills`를 `.claude/skills`로 바꿉니다.
@@ -71,7 +121,7 @@ $suffice-patch packages/web의 장바구니 계산 오류를 수정해줘.
 기존 응답 형식은 유지하고, 관련 테스트도 확인해줘.
 ```
 
-Claude Code의 명시 호출은 `/suffice-patch`입니다. 자동 선택이 항상 일어난다는 보장은
+Claude Code에서는 `/suffice-patch` 또는 `/suffice-security`로 호출합니다. 자동 선택이 항상 일어난다는 보장은
 없습니다. 현재 검증은 macOS Apple Silicon 환경이며, 다른 운영체제와 사용자 환경은
 추가 검증이 필요합니다.
 
@@ -227,11 +277,12 @@ v4와 v5의 실제 수정 작업 비교는 다음 섹션에 정리했다. 페이
 
 ## 도우미와 한계
 
-Python 3.9 이상, `rg`, `git`을 사용한다. 프로젝트 root에서 직접 확인할 수도 있다.
+Python 3.9 이상, `rg`, `git`을 사용한다. 소스 저장소 루트에서 수집기와 설치 ZIP을 확인할 수 있다.
 
 ```sh
-python3 -B scripts/collect_context.py src/lib.rs --scope src
-python3 -B -m unittest evals.test_inspect evals.test_multilang evals.test_v5 -v
+python3 -B scripts/collect_context.py --exact-files scripts/context_git.py --summary
+python3 -B -m unittest discover -s evals -p 'test_*.py'
+python3 -B tools/build_release.py --check
 ```
 
 도우미는 프로젝트 코드를 실행하지 않으며 저장소 밖 경로를 읽지 않는다.
@@ -241,6 +292,10 @@ python3 -B -m unittest evals.test_inspect evals.test_multilang evals.test_v5 -v
 성능 우위나 모든 변경 영향의 발견을 보장하지 않는다.
 
 ## 업데이트 기록
+
+- **2026-12-22 · v5.7.0** — `suffice-security`에 웹 보안 10개 항목별 구현 지침과 검증 방법을 담았습니다. QA 예제에서 저장한 설정이 화면에 반영되도록 고쳤습니다. 테스트 모듈을 개별 실행할 때 발생하던 오류를 수정하고, 요청 한도를 넘겼을 때 429 응답이 유지되는지 확인하도록 보완했습니다. [릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [검증 기록](evals/V5_7_20261222.md)
+
+- **2026-12-22 · v5.6.0** — `suffice-security`와 경로 전용·지정 파일 전용 모드를 추가했습니다. 참조 검색이 무시 규칙을 따르도록 고치고, 없는 파일을 같은 이름의 Python 파일로 잘못 선택하는 문제와 깊게 중첩된 `package.json` 처리 오류를 수정했습니다. [수집 모드 안내](references/cli.md) · [회귀 테스트](evals/test_v5.py)
 
 - **2026-11-19 · v5.5.0** — Flutter·Dart의 로컬 의존성과 관련 테스트를 수집한다. `pubspec.yaml`로 현재 패키지를 식별하고, Dart 패키지 설정이 있으면 저장소 안의 경로 의존성도 따라간다. [사용법과 탐색 범위](references/cli.md)
 

@@ -1,6 +1,6 @@
 [한국어](README.md) · English
 
-# SufficePatch v5.5.0
+# SufficePatch v5.7.0
 
 **Collect the files you need before changing the code.**
 
@@ -11,7 +11,51 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download v5.5.0](dist/suffice-patch-v5.5.0.zip) · [Real-project comparison](evals/V5_EXTERNAL_20261015.en.md) · [Functional validation](evals/V5_20261015.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.7.0.zip) · [v5.7.0 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [Validation](evals/V5_7_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+
+**v5.7.0 passed 190/190 checks.** The total covers 107 repository tests and 83 separate local checks.
+In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
+[Individual results](evals/v5.7.0-checks.json) · [v5.0.0 real-project comparison](evals/V5_EXTERNAL_20261015.en.md)
+
+## Apply ten web security controls
+
+The ZIP includes `suffice-patch` for source collection and [`suffice-security`](skills/suffice-security/SKILL.md)
+for defensive changes. The agent uses the relevant guidance to implement and
+test the requested behavior with the project's framework. Installing the skill
+alone leaves running services and traffic unchanged.
+
+| Control | Behavior to verify |
+|---|---|
+| [Cookies](skills/suffice-security/references/browser.md#cookies) | Check session cookie scope, `Secure`, `HttpOnly` and `SameSite` |
+| [SQL injection prevention](skills/suffice-security/references/data.md#sql) | Bind values and select only approved sort expressions |
+| [XSS prevention](skills/suffice-security/references/browser.md#xss) | Display plain text literally and sanitize allowed rich text |
+| [CSRF protection](skills/suffice-security/references/browser.md#csrf) | Verify requests on the server before writes and preserve state on refusal |
+| [Sessions](skills/suffice-security/references/browser.md#sessions) | Renew on login, enforce idle and absolute timeouts and invalidate on logout |
+| [API authorization](skills/suffice-security/references/data.md#authorization) | Enforce role, ownership and tenant boundaries for reads and writes |
+| [Privacy](skills/suffice-security/references/data.md#privacy) | Limit response and export fields and omit or mask sensitive data in logs |
+| [Dependency fixes](skills/suffice-security/references/operations.md#dependencies) | Compare the approved, locked and loaded versions |
+| [File uploads](skills/suffice-security/references/operations.md#uploads) | Validate format and byte count, store privately and clean up after refusal |
+| [Rate limits](skills/suffice-security/references/operations.md#limits) | Return HTTP 429 at exhaustion and resume work when the quota recovers |
+
+```text
+$suffice-security Restrict the session cookie to HTTPS and end the server session at logout.
+Bind search values and allow sorting only by date or amount.
+Test with synthetic data and state which behaviors remain unverified.
+```
+
+### Limit source access for security fixes
+
+Start with `--paths-only` to list paths and change status. Then use `--exact-files`
+to read only the files you choose, skipping discovery and Git output. Ordinary
+`--summary` still reads files to compute hashes. **Filenames may be sensitive,
+and exact reads do not redact content.** Keep real keys, user records and
+production logs out of the inputs.
+
+```sh
+PATCH="$HOME/.agents/skills/suffice-patch"
+python3 -B "$PATCH/scripts/collect_context.py" --paths-only --changed all --scope app
+python3 -B "$PATCH/scripts/collect_context.py" --exact-files app/handler.py app/test_handler.py --scope app
+```
 
 ## Finding related files for a Flutter widget in v5.5.0
 
@@ -36,7 +80,9 @@ Both widget tests found by the inspector passed when run with `flutter test`. [v
 | Fix a specific function or file | A file path | Source, local dependencies, reference/test candidates |
 | Inspect existing edits | `--changed all` or `--changed staged` | Changed paths, current source, staged and unstaged diffs |
 | Explore a large monorepo | `--scope packages/web` | File maps and reference candidates for the selected package |
-| Triage the scope first | `--summary` | Paths, hashes, limits and omissions without source bodies |
+| List paths first | `--paths-only` | Paths and change status without source analysis or hashes |
+| Read selected files | `--exact-files` | Named working-tree files without automatic discovery or Git output |
+| Compare file hashes | `--summary` | Paths, hashes, limits and omissions without source bodies |
 | Connect another tool | `--format json` | A structured result with a schema version |
 
 One collection does not establish every effect of a change. Inspect relevant files in bounded
@@ -47,17 +93,23 @@ parts, then run integration checks when a change affects multiple packages.
 The inspector needs **Python 3.9+, Git and ripgrep (`rg`)**. Your project does not need to use
 Python. No additional Python packages or project dependencies are required.
 
-Extract the [installation ZIP](dist/suffice-patch-v5.5.0.zip), enter its `suffice-patch` folder,
-and run these commands to install for Codex. Copy all five files: the skill instructions,
-three Python helpers and CLI reference.
+Extract the [installation ZIP](dist/suffice-patch-v5.7.0.zip), enter its `suffice-patch` folder,
+and run these commands to install both skills side by side for Codex. This replaces
+files with the same names in an existing installation.
 
 ```sh
-mkdir -p "$HOME/.agents/skills/suffice-patch/scripts" "$HOME/.agents/skills/suffice-patch/references"
-cp SKILL.md "$HOME/.agents/skills/suffice-patch/SKILL.md"
-cp scripts/*.py "$HOME/.agents/skills/suffice-patch/scripts/"
-cp references/cli.md "$HOME/.agents/skills/suffice-patch/references/"
-python3 -B "$HOME/.agents/skills/suffice-patch/scripts/collect_context.py" --version
-# SufficePatch 5.5.0
+SKILLS="$HOME/.agents/skills"
+PATCH="$SKILLS/suffice-patch"
+SECURITY="$SKILLS/suffice-security"
+mkdir -p "$PATCH/scripts" "$PATCH/references" "$SECURITY/agents" "$SECURITY/references"
+cp SKILL.md "$PATCH/"
+cp scripts/collect_context.py scripts/context_git.py scripts/context_languages.py "$PATCH/scripts/"
+cp references/cli.md "$PATCH/references/"
+cp skills/suffice-security/SKILL.md "$SECURITY/"
+cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
+cp skills/suffice-security/references/*.md "$SECURITY/references/"
+python3 -B "$PATCH/scripts/collect_context.py" --version
+# SufficePatch 5.7.0
 ```
 
 For Claude Code, replace `.agents/skills` with `.claude/skills` in the paths above.
@@ -72,7 +124,7 @@ $suffice-patch Fix the cart calculation bug in packages/web.
 Preserve the existing response format and check the relevant tests.
 ```
 
-In Claude Code, invoke `/suffice-patch`. Automatic selection is not guaranteed. Current checks
+In Claude Code, invoke `/suffice-patch` or `/suffice-security`. Automatic selection is not guaranteed. Current checks
 ran on macOS Apple Silicon; other operating systems and users' environments need validation.
 
 ## v5 change selection and output controls
@@ -234,12 +286,13 @@ and invalid pilot are preserved.
 
 ## Helper requirements and limitations
 
-The helper uses Python 3.9 or later, `rg`, and `git`. You can also run it directly from the
-project root:
+The helper uses Python 3.9 or later, `rg`, and `git`. Run these checks from the
+SufficePatch source repository to verify the helper and installation ZIP.
 
 ```sh
-python3 -B scripts/collect_context.py src/lib.rs --scope src
-python3 -B -m unittest evals.test_inspect evals.test_multilang evals.test_v5 -v
+python3 -B scripts/collect_context.py --exact-files scripts/context_git.py --summary
+python3 -B -m unittest discover -s evals -p 'test_*.py'
+python3 -B tools/build_release.py --check
 ```
 
 The helper does not execute project code or read project source outside the repository.
@@ -250,6 +303,10 @@ Staying within collection limits does not establish better performance on large 
 or guarantee discovery of every affected dependency.
 
 ## Update history
+
+- **2026-12-22 · v5.7.0** — Expanded `suffice-security` with implementation guidance and local checks for ten web controls. Fixed a stale preference display in the QA example and import errors when running test modules individually. The quota test now checks that the original operation still returns HTTP 429 after a different operation runs. [Release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.7.0) · [Validation](evals/V5_7_20261222.md)
+
+- **2026-12-22 · v5.6.0** — Added `suffice-security`, path inventories and exact-file reads. Fixed caller searches that included ignored files, missing filenames that selected unrelated Python files, and failures on deeply nested `package.json` data. [Collection modes](references/cli.md) · [Regression tests](evals/test_v5.py)
 
 - **2026-11-19 · v5.5.0** — Added Flutter and Dart dependency and test discovery. The inspector identifies the current package from `pubspec.yaml` and follows local path dependencies when Dart package configuration is available. [Usage and search boundaries](references/cli.md)
 

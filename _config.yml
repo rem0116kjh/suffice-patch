@@ -16,4 +16,6 @@ exclude:
   - dist
   - evals
   - scripts
+  - skills
+  - tools
   - references

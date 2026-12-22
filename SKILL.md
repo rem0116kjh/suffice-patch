@@ -1,8 +1,8 @@
 ---
 name: suffice-patch
-description: Collect bounded source, local dependencies, reference and test candidates, project instructions, and Git changes for focused edits across languages and monorepos, including Flutter and Dart packages.
+description: Collect bounded source, local dependencies, reference and test candidates, project instructions, and Git changes for focused edits across languages and monorepos, including Flutter and Dart. Supports path inventories and exact-file reads for sensitive projects.
 metadata:
-  version: "5.5.0"
+  version: "5.7.0"
 ---
 
 # SufficePatch
@@ -23,11 +23,23 @@ directory for a bounded file map, then choose files based on the task:
 python3 -B <skill-dir>/scripts/collect_context.py . --scope packages/api
 ```
 
-For existing changes, use `--changed all`, `staged`, or `worktree`. Untracked
+For sensitive projects, start with `--paths-only` and then name the files
+needed for the task with `--exact-files`. These modes skip automatic source
+expansion. Exact reads include the file contents, so omit credentials, private
+logs and user data. Use the companion `suffice-security` skill for defensive
+changes to cookies, sessions, SQL queries, XSS and CSRF protection, API
+permissions, privacy, dependencies, uploads and request limits.
+
+```sh
+python3 -B <skill-dir>/scripts/collect_context.py --paths-only --changed all --scope app
+python3 -B <skill-dir>/scripts/collect_context.py --exact-files app/handler.py app/test_handler.py
+```
+
+In normal mode, use `--changed all`, `staged`, or `worktree` for existing changes. Untracked
 files require `--include-untracked`; source bodies always reflect the working
 tree, even with `staged`. Deleted files retain diff and filename-reference hints.
-`--summary` returns paths/hashes without bodies or diffs; use it for triage, then
-read full context before editing. `--format json` enables structured consumers.
+`--summary` still reads source to compute hashes. Use it for triage, then
+read the required source before editing. `--format json` enables structured consumers.
 Read [CLI details](references/cli.md) for these modes and the JSON contract.
 
 For Flutter or Dart, pass a `.dart` file and scope its package root to include
@@ -40,7 +52,7 @@ Use its output directly. Python imports use AST; other imports are limited
 static hints. Candidates are not a complete dependency graph. Follow reported
 alias, generated-code, build-tag and dynamic-reference gaps with targeted reads.
 
-Repeat `--scope` for relevant packages. It bounds discovery, references and
+Repeat `--scope` for relevant packages. In normal mode it bounds discovery, references and
 automatic changed-file selection; connected local imports can cross scopes
 inside the repository. Explicit file targets are retained regardless of scope.
 With `--scope`, directory maps list only paths inside both a requested directory and a scope.

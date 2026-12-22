@@ -1,0 +1,4 @@
+interface:
+  display_name: "Suffice Security"
+  short_description: "Implement and verify web security controls with local tests"
+  default_prompt: "Use $suffice-security to apply the requested web protections and verify normal behavior and policy limits with synthetic data."

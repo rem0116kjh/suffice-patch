@@ -1,9 +1,48 @@
-# CLI and structured output (v5.5.0)
+# CLI and structured output (v5.7.0)
 
 Run `python3 -B <skill-dir>/scripts/collect_context.py --help` for all flags,
 or `--version` to identify the installed helper. Python 3.9+, Git and ripgrep
 are the runtime tools; no Python packages or project dependency installation
 are required.
+
+## Choosing how much to read
+
+| Mode | Source reads by the inspector | Output and Git behavior |
+|---|---|---|
+| Default | Named files, discovered context and local dependencies | Bodies, hashes, status and file-scoped diffs when available |
+| `--summary` | Same as default | Hashes and status, no bodies or diffs |
+| `--paths-only` | No source analysis, hashing or reference search | Relative paths and optional Git change records |
+| `--exact-files` | Only the regular files you name | Current bodies and hashes, no Git or discovery |
+| `--exact-files --summary` | Only the files you name | Hashes and metadata, no Git or bodies |
+
+```sh
+python3 -B <skill-dir>/scripts/collect_context.py --paths-only . --scope app
+python3 -B <skill-dir>/scripts/collect_context.py --paths-only --changed staged --scope app --format json
+python3 -B <skill-dir>/scripts/collect_context.py --exact-files app/handler.py app/test_handler.py --scope app
+```
+
+For a sensitive project, start with an inventory and select the smallest set
+of files needed. The companion `suffice-security` skill uses this workflow
+to guide web security changes and targeted regression checks. The inspector
+only collects context. It neither modifies an application nor enforces policy.
+Filenames can contain private information. Exact reads return whole UTF-8
+files within the source budget and do **no redaction**. Leave out private files.
+
+- `--paths-only` puts explicit files first, then directory entries, in `file_map`.
+  Git changes stay in `changes`, including staged renames and deletions. Each
+  list is capped by `--max-search-matches`. No Git command runs unless
+  `--changed` is requested. Git can inspect worktree data to determine status.
+  Directory discovery uses `rg --files` and may consult ignore rules.
+- `--exact-files` skips automatic instructions, manifests, imports, tests and
+  references. Name any required instructions and tests explicitly. It works
+  without Git or ripgrep. A staged inventory followed by this command reads
+  the current working tree. It does not provide the staged file contents.
+- Both modes require existing literal targets. Use repository-relative names
+  without symlinks or `..`. Explicit files must be inside a supplied scope.
+  Directory maps still intersect the requested directory with the scopes.
+  The modes are mutually exclusive and both reject `--symbol`. Use `--summary`
+  only with full context or exact files. Use `--changed` only with full context
+  or a path inventory. Invalid combinations exit with code 2.
 
 ## Selecting changed files
 
@@ -18,7 +57,7 @@ python3 -B <skill-dir>/scripts/collect_context.py --changed worktree --include-u
 commit-range comparison. `--include-untracked` is valid only with all/worktree
 and excludes Git-ignored files. Explicit targets can be combined with selection.
 
-Source bodies always come from the current working tree. A staged file with
+In normal mode source bodies come from the current working tree. A staged file with
 later edits therefore has its current body plus separate staged/unstaged diffs.
 Deleted files have no body; the inspector retains their path and diff and can
 search their filename stem, but cannot infer deleted definitions. Renames retain
@@ -26,14 +65,17 @@ the old path when it remains inside root/scope. Clean selection has no automatic
 repository-wide source fallback. Git failure exits nonzero instead of reporting
 a clean worktree. Submodules are not traversed by changed-file selection.
 
-`--root` defines the read boundary (default: current directory); nested Git
-directories are supported. Repeated `--scope` bounds automatic selection and
+`--root` defines the read boundary (default: current directory). Nested Git
+directories are supported. In normal mode repeated `--scope` bounds automatic selection and
 search, while explicit file targets and connected local imports may cross scopes
 inside root. A directory map applies the candidate limit after intersecting the
 requested directories with the selected scopes. Disjoint paths yield an empty map.
 Selection retains at most `--max-search-matches` complete records;
 truncation/timeouts are reported. Source limits remain 16 files / 40,000 bytes by
 default. Path search is sorted before its candidate cap for repeatable selection.
+Textual caller and test searches respect ripgrep's ignore rules. Explicit file
+targets and resolved imports can still include ignored files. The default
+Git status can report unrelated paths under the root, even with a scope.
 
 ## Flutter and Dart
 
@@ -75,10 +117,11 @@ truncation flags. `schema_version: 1` is independent of helper `version`.
 
 | Field | Meaning |
 |---|---|
-| `root`, `version`, `summary` | Resolved read root, release, body-omission mode |
+| `root`, `version`, `summary` | Resolved root (`.` in both limited modes), release and whether `--summary` was requested |
+| `mode` | `context`, `paths-only` or `exact-files`. Older v5 reports omit this field and use `context` |
 | `sources` | `path`, `reason`, `sha256`, `language`, UTF-8 `bytes`; `content` only in full mode |
 | `source_count`, `source_bytes` | Loaded source totals, including bodies omitted from summary |
-| `file_map` | Bounded relative paths from directory inputs |
+| `file_map` | Bounded relative paths from directory inputs and, in `paths-only`, explicit file inputs |
 | `changes` | Relative `path`, two-column Git `status`, nullable `original_path` |
 | `git` | Section-name keys with `output`, `returncode`, `truncated`, `timed_out`; absent sections were not collected |
 | `search` | `matching_files` when reference search ran; absence is not zero matches |

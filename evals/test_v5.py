@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -114,11 +115,141 @@ class V5Tests(RepositoryCase):
         self.assertEqual(paths, ['tests/test_rates.py', 'src/caller.py'])
         self.assertTrue(any('limit reached' in n for n in report['notices']))
 
+    def test_document_notice_excludes_imports_of_matched_code(self):
+        self.write('rates.js', 'export function calcRate() {}\n')
+        self.write('checkout.js', 'import "./data.json"; calcRate();\n')
+        self.write('data.json', '{"name":"calcRate"}\n')
+        self.write('guide.md', 'calcRate\n')
+        self.write('links.md', 'See guide.md\n')
+        self.write('instructions.md', 'Check calcRate\n')
+        (self.root / 'AGENTS.md').unlink()
+        (self.root / 'AGENTS.md').symlink_to('instructions.md')
+        report = self.report('rates.js', 'guide.md')
+        paths = {item['path']: item['reason'] for item in report['sources']}
+        self.assertEqual(paths['data.json'], 'local import')
+        self.assertEqual(paths['guide.md'], 'requested target')
+        self.assertEqual(paths['instructions.md'], 'project instructions')
+        self.assertNotIn('links.md', paths)
+        notice = next(n for n in report['notices'] if 'not loaded' in n)
+        self.assertIn('1 document/configuration', notice)
+        self.assertIn('links.md', notice)
+        self.assertNotIn('data.json', notice)
+        self.assertEqual(report['search']['matching_files'], 6)
+
+    def test_document_notice_shows_complete_paths_within_its_limit(self):
+        self.write('rates.py', 'def calc_rate(): pass\n')
+        names = ['guide/' + 'g' * 100 + str(i) + '.md' for i in range(6)]
+        for name in names:
+            self.write(name, 'calc_rate\n')
+        notice = next(n for n in self.report('rates.py')['notices'] if 'not loaded' in n)
+        shown = sum(name in notice for name in names)
+        self.assertGreater(shown, 0)
+        self.assertEqual(notice.count('guide/'), shown)
+        self.assertIn(f'and {6 - shown} more', notice)
+        self.assertLessEqual(len(notice), 500)
+
     def test_deeply_nested_python_does_not_stop_collection(self):
-        self.write('nested.py', 'import (' * 5000)
+        # This reaches the parser's MemoryError path on CPython 3.12.
+        self.write('nested.py', 'not ' * 9999 + 'True')
         report = self.report('nested.py')
         self.assertEqual(report['sources'][0]['path'], 'nested.py')
         self.assertTrue(any('Python AST unavailable' in n for n in report['notices']))
+
+    def test_newline_in_target_name_keeps_other_symbol_searches(self):
+        name = 'rates\nlocal.py'
+        self.write(name, 'def calc_rate(): pass\n')
+        self.write('checkout.py', 'calc_rate()\n')
+        report = self.report(name)
+        self.assertIn('checkout.py', [s['path'] for s in report['sources']])
+        self.assertTrue(any('symbol' in n.lower() and 'omitted' in n for n in report['notices']))
+
+    def test_dash_directory_is_literal_in_maps_and_reference_scopes(self):
+        self.write('rates.py', 'def calc_rate(): pass\n')
+        self.write('-/checkout.py', 'calc_rate()\n')
+        self.assertEqual(self.report('--paths-only', './-')['file_map'], ['-/checkout.py'])
+        report = self.report('rates.py', '--scope', '-')
+        self.assertIn('-/checkout.py', [s['path'] for s in report['sources']])
+
+    def test_uppercase_cpp_extension_in_reference_search(self):
+        self.write('rates.C', 'int calc_rate() { return 3; }\n')
+        self.write('checkout.C', 'int checkout() { return calc_rate(); }\n')
+        report = self.report('rates.C', '--symbol', 'calc_rate')
+        self.assertIn('checkout.C', [s['path'] for s in report['sources']])
+
+    def test_unavailable_reference_search_is_not_zero_matches(self):
+        self.write('rates.py', 'def calc_rate(): pass\n')
+        args = ('rates.py', '--symbol', 'NoReferences')
+        self.assertEqual(self.report(*args)['search']['matching_files'], 0)
+        with mock.patch.dict(os.environ, {'PATH': str(self.base)}):
+            report = self.report(*args)
+        self.assertNotIn('matching_files', report['search'])
+        self.assertTrue(any('Caller/test search unavailable' in n for n in report['notices']))
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'requires named pipes')
+    def test_non_regular_target_does_not_silently_load_unrelated_context(self):
+        os.mkfifo(self.root / 'channel.py')
+        result = self.run_cli('channel.py')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('regular file', result.stderr)
+        self.assertEqual(result.stdout, '')
+
+    def test_long_text_paths_indicate_truncation_and_json_keeps_the_path(self):
+        name = ('d' * 90 + '/') * 6 + 'file.md'
+        self.write(name, 'fixture\n')
+        self.assertIn(name, self.report('--paths-only', '.')['file_map'])
+        self.assertIn('truncated', self.run_cli('--paths-only', '.').stdout)
+        notices = self.report('--exact-files', name, '--max-bytes', '1')['notices']
+        self.assertTrue(any(n.endswith('[truncated]') and len(n) <= 500 for n in notices))
+
+    def test_import_hint_limit_is_reported_for_each_capped_list(self):
+        self.write('dep.py', '')
+        self.write('dep.h', '')
+        self.write('src/dep.rs', '')
+        for name, source in [
+            ('service.py', 'import ' + ','.join(['dep'] * 97)),
+            ('service.py', 'from . import ' + ','.join(['dep'] * 97)),
+            ('service.c', '#include "dep.h"\n' * 97),
+            ('src/lib.rs', 'mod dep;\n' * 97),
+            ('src/lib.rs', 'use crate::dep;\n' * 97),
+        ]:
+            with self.subTest(name=name, source=source[:12]):
+                self.write(name, source)
+                report = self.report(name, '--symbol', 'NoReferences')
+                self.assertTrue(any('Import reference limit' in n for n in report['notices']))
+
+    def test_text_symbol_limit_is_reported_before_caller_search(self):
+        for name, template in [('main.js', 'function item{}() {{}}'), ('main.c', 'int item{}() {{return 1;}}'),
+                               ('main.dart', 'int item{}() => 1;')]:
+            with self.subTest(name=name):
+                self.write(name, '\n'.join(template.format(i) for i in range(33)))
+                self.assertTrue(any('Symbol hint limit' in n for n in self.report(name)['notices']))
+
+    def test_rust_module_depth_limit_is_reported(self):
+        self.write('src/lib.rs', 'use crate::' + 'part::' * 12 + 'leaf;\n')
+        self.write('src/part.rs', '')
+        leaf = 'src/' + 'part/' * 12 + 'leaf.rs'
+        self.write(leaf, '')
+        report = self.report('src/lib.rs', '--symbol', 'NoReferences')
+        self.assertNotIn(leaf, [s['path'] for s in report['sources']])
+        self.assertTrue(any('Rust module depth limit' in n for n in report['notices']))
+
+    def test_manifest_ancestor_limit_is_reported(self):
+        name = 'pkg/' * 12 + 'service.py'
+        self.write(name, 'value = 3\n')
+        self.write('pyproject.toml', '[project]\n')
+        report = self.report(name)
+        self.assertNotIn('pyproject.toml', [s['path'] for s in report['sources']])
+        self.assertTrue(any('ancestor limit' in n for n in report['notices']))
+
+    def test_manifest_candidate_limit_is_reported(self):
+        for depth in range(5):
+            for name in ('pyproject.toml', 'setup.py', 'setup.cfg', 'tox.ini', 'requirements.txt'):
+                self.write('pkg/' * depth + name, '')
+        name = 'pkg/' * 4 + 'service.py'
+        self.write(name, 'value = 3\n')
+        report = self.report(name, '--max-files', '40')
+        self.assertEqual(sum('manifest' in s['reason'] for s in report['sources']), 24)
+        self.assertTrue(any('Manifest candidate limit' in n for n in report['notices']))
 
     def test_exact_byte_limit_is_reported_as_bytes(self):
         self.write('AGENTS.md', 'a')
@@ -221,6 +352,23 @@ class V5Tests(RepositoryCase):
         self.assertEqual(report['changes'], [{'path': new, 'original_path': old, 'status': 'R '}])
         self.assertIn(new, [s['path'] for s in report['sources']])
         self.assertIn('rename from', report['git']['GIT STAGED DIFF']['output'])
+
+    def test_recreated_deleted_and_renamed_paths_need_separate_selection(self):
+        self.write('removed.py', 'old_value = 1\n')
+        self.write('before.py', 'def calc_rate(): pass\n')
+        self.write('caller.py', 'from before import calc_rate\nimport removed\n')
+        self.commit()
+        self.git('rm', '-q', 'removed.py')
+        self.git('mv', 'before.py', 'after.py')
+        old = {'before.py', 'removed.py'}
+        for name in old:
+            self.write(name, '# calc_rate\nREPLACEMENT = True\n')
+        staged = self.report('--changed', 'staged')
+        self.assertEqual({s['path'] for s in staged['sources']}, {'after.py', 'AGENTS.md', 'caller.py'})
+        self.assertIn('-old_value', staged['git']['GIT STAGED DIFF']['output'])
+        self.assertIn('rename from before.py', staged['git']['GIT STAGED DIFF']['output'])
+        for args in [('--changed', 'all', '--include-untracked'), ('before.py', 'removed.py', '--changed', 'staged')]:
+            self.assertTrue(old.issubset(s['path'] for s in self.report(*args)['sources']))
 
     def test_unborn_branch_and_explicit_targets(self):
         self.write('new.py', 'VALUE = 7\n')

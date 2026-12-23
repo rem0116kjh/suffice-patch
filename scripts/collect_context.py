@@ -207,10 +207,17 @@ def main():
         elif target.is_dir():
             if target not in directories:
                 directories.append(target)
+        elif not os.path.isfile(target):
+            notices.append(f'Target is not a regular file: {name}')
         elif target not in targets:
             targets.append(target)
     if not targets and not directories and not args.changed:
         parser.error('; '.join(notices))
+
+    def rg_path(path):
+        # Even after "--", ripgrep interprets a bare "-" as standard input.
+        name = relative(path)
+        return './-' if name == '-' else name
 
     def rg_base():
         command = ['rg', '--no-config', '--hidden']
@@ -248,13 +255,16 @@ def main():
             detail = f'exit {code}' if limited else error.decode(errors='replace')[:300]
             notices.append(label + ' failed: ' + detail)
         if rank is not None:
-            return sorted(paths, key=rank)[:args.max_search_matches]
+            matches = sorted(paths, key=rank)[:args.max_search_matches]
+            if matches or (code in (0, 1) and not (overflow or timed_out)):
+                report['search']['matching_files'] = len(matches)
+            return matches
         return sorted(paths[:args.max_search_matches])
 
     if directories:
         map_roots = directory_map_roots(directories, scopes)
         if map_roots:
-            command = [*rg_base(), '--files', '--null', '--', *map(relative, map_roots)]
+            command = [*rg_base(), '--files', '--null', '--', *map(rg_path, map_roots)]
             report['file_map'] = [relative(path) for path in search_paths(command, 'File discovery')]
             notices.append('Directory target: choose specific files from the map and run again; no directory contents were loaded automatically.')
         else:
@@ -271,6 +281,7 @@ def main():
         return emit_report(report, notices, args.format, show_map=bool(args.targets))
 
     explicit_targets = set(targets)
+    current_paths = explicit_targets | {root / c['path'] for c in report['changes'] if c['status'] != 'D '}
     changed_paths = []
     for change in report['changes']:
         for name in (change['path'], change['original_path']):
@@ -278,11 +289,16 @@ def main():
                 continue
             path = root / name
             changed_paths.append(name)
-            if path.is_dir():
+            if path not in current_paths:
+                # A replacement at a deleted or renamed path is a separate file.
+                seen_paths.add(path)
+                notices.append('Historical Git path only; inspect its diff and references: ' + name)
+            elif path.is_dir():
                 notices.append('Changed directory/submodule not loaded: ' + name)
-            elif path not in targets:
+                continue
+            if path not in targets:
                 targets.append(path)
-                if not path.is_file():
+                if path in current_paths and not path.is_file():
                     notices.append('Deleted or missing changed source; inspect its diff and references: ' + name)
 
     # Explicit targets get priority; scoped discovery never silently expands them.
@@ -294,7 +310,7 @@ def main():
             if not directory.is_relative_to(root):
                 break
             add(directory / 'AGENTS.md', 'project instructions')
-        manifests = discover_manifests(target, root)
+        manifests = discover_manifests(target, root, notices)
         for manifest in manifests:
             add(manifest, 'project manifest; inspect declared checks without executing it')
         if target.suffix == '.dart' and manifests:
@@ -365,7 +381,10 @@ def main():
                 if path.stem not in GENERIC_NAMES:
                     symbols.add(path.stem)
                 symbols.update(target_symbols.get(path, ()))
-        symbols = {s for s in symbols if s and len(s) <= 128}
+        searchable = {s for s in symbols if s and len(s) <= 128 and '\n' not in s}
+        if searchable != symbols:
+            notices.append('Reference symbols containing a newline or exceeding 128 characters omitted. Use --symbol.')
+        symbols = searchable
         if len(symbols) > 32:
             notices.append('Symbol limit reached; searching 32 identifiers. Use --symbol for a specific operation.')
         symbols = sorted(symbols)[:32]
@@ -376,26 +395,35 @@ def main():
             pattern = r'(^|[^\w$])(?:' + '|'.join(re.escape(s) for s in symbols) + r')([^\w$]|$)'
             # Positive --glob overrides ignore files. A type keeps ignore rules in force.
             suffixes = ','.join(sorted(s[1:] for s in SUPPORTED_SUFFIXES))
-            command = [*rg_base(), '-l', '--null', '--type-add', 'suffice:*.{' + suffixes + '}',
+            command = [*rg_base(), '-l', '--null', '--type-add', 'suffice:*.{C,' + suffixes + '}',
                        '--type-add', 'suffice:Dockerfile', '--type-add', 'suffice:Makefile',
-                       '--type', 'suffice', '--', pattern, *map(relative, scopes or [root])]
+                       '--type', 'suffice', '--', pattern, *map(rg_path, scopes or [root])]
             matches = search_paths(command, 'Caller/test search', match_rank)
-            if any(map(is_code, targets)):
-                # Documents and data often repeat names; list them without spending the source budget.
-                listed = [relative(p) for p in matches if not is_code(p) and p not in seen_files]
+            code_target = any(map(is_code, targets))
+            for path in matches:
+                if not code_target or is_code(path):
+                    add(path, 'matching caller or test; textual match')
+            drain()
+            if code_target:
+                # A matching caller may itself import a configuration file.
+                listed = [relative(p) for p in matches if not is_code(p) and p not in seen_files and p not in seen_paths]
                 if listed:
-                    more = f' and {len(listed) - 5} more' if len(listed) > 5 else ''
-                    notices.append(f'{len(listed)} document/configuration match(es) not loaded; name one to read it: '
-                                   + ', '.join(path[:80] for path in listed[:5]) + more)
-                candidates = filter(is_code, matches)
-            else:
-                candidates = matches
-            for path in candidates:
-                add(path, 'matching caller or test; textual match')
-            report['search']['matching_files'] = len(matches)
+                    shown = []
+                    for name in listed:
+                        if len(', '.join([*shown, name])) <= 400:
+                            shown.append(name)
+                        if len(shown) == 5:
+                            break
+                    notice = f'{len(listed)} document/configuration match(es) not loaded'
+                    if shown:
+                        notice += '; name one to read it: ' + ', '.join(shown)
+                        if len(shown) < len(listed):
+                            notice += f' and {len(listed) - len(shown)} more'
+                    else:
+                        notice += '; paths too long to display.'
+                    notices.append(notice)
         else:
             notices.append('No specific target symbols found; use --symbol or inspect references directly.')
-        drain()
     report['source_count'] = len(loaded)
     report['source_bytes'] = args.max_bytes - remaining
     report['languages'] = sorted({language_for(p) for p in targets})
@@ -442,7 +470,7 @@ def single_line(text):
 def emit_report(report, notices, output_format, *, show_map):
     notice_budget = 6000
     for notice in dict.fromkeys(notices):
-        text = notice[:500]
+        text = notice if len(notice) <= 500 else notice[:485] + '... [truncated]'
         if len(text) + 1 > notice_budget:
             report['notices'].append('Further notices omitted; narrow the targets or scope.')
             break
@@ -455,7 +483,8 @@ def emit_report(report, notices, output_format, *, show_map):
     if show_map:
         print('FILE MAP (bounded paths; contents are not loaded):')
         for path in report['file_map']:
-            print('PATH: ' + single_line(path[:400]))
+            suffix = '... [path truncated, see --format json]' if len(path) > 400 else ''
+            print('PATH: ' + single_line(path[:400]) + suffix)
     for change in report['changes']:
         suffix = ' from ' + json.dumps(change['original_path']) if change['original_path'] else ''
         print('CHANGE: ' + change['status'] + ' ' + json.dumps(change['path']) + suffix)

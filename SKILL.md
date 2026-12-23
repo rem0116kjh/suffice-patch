@@ -1,6 +1,6 @@
 ---
 name: suffice-patch
-description: Collect bounded source, local dependencies, callers, tests, project instructions and Git changes before multi-file edits, monorepo package work (including Flutter and Dart), or review of existing changes. Also lists paths and reads exact files for sensitive projects. Not needed for a small edit to one known file.
+description: Collect bounded source, local dependencies, caller and test candidates, project instructions and Git changes before multi-file edits, monorepo package work (including Flutter and Dart), or review of existing changes. Also lists paths and reads exact files for sensitive projects. Not needed for a small edit to one known file.
 metadata:
   version: "5.8.2"
 ---
@@ -36,9 +36,9 @@ python3 -B <skill-dir>/scripts/collect_context.py --paths-only --changed all --s
 python3 -B <skill-dir>/scripts/collect_context.py --exact-files app/handler.py app/test_handler.py
 ```
 
-In normal mode, use `--changed all`, `staged`, or `worktree` for existing changes. Untracked
-files require `--include-untracked`; source bodies always reflect the working
-tree, even with `staged`. Deleted files retain diff and filename-reference hints.
+In normal mode, use `--changed all`, `staged`, or `worktree` for existing changes.
+Git selection of untracked files requires `--include-untracked`. Source bodies
+reflect the working tree, even with `staged`. Deleted paths retain diff and filename-reference hints.
 `--summary` still reads source to compute hashes. Use it for triage, then
 read the required source before editing. `--format json` enables structured consumers.
 Read [CLI details](references/cli.md) for these modes and the JSON contract.
@@ -50,9 +50,11 @@ and looks for matching tests and references.
 The inspector reads source, resolvable local imports, matching references/tests,
 ancestor `AGENTS.md`, nearby manifests, bounded Git status and file-scoped diffs.
 Use its output directly. Python imports use AST; other imports are limited
-static hints. Code matches load first, by language, test name and proximity. For code targets,
-matching documents and configuration are listed in the notices, not loaded; name
-one when the task needs it. Candidates are not a complete dependency graph. Follow reported
+static hints. Within bounded reference results, code ranks first, followed by
+language match, filename overlap and shared path depth. If any target is code,
+documents and configuration found only by text match get a notice with up to
+five paths. Explicit targets, instructions, manifests and imports can still load.
+Candidates are not a complete dependency graph. Follow reported
 alias, generated-code, build-tag and dynamic-reference gaps with targeted reads.
 
 Repeat `--scope` for relevant packages. In normal mode it bounds discovery, references and

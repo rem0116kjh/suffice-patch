@@ -67,7 +67,7 @@ Charge atomically before expensive work. Share the counter store when a
 quota spans workers. Give counters a bounded lifetime and follow the
 product's policy for store outages. Return HTTP `429` when a client quota
 is exhausted. Supply `Retry-After` when the wait can be computed reliably.
-Avoid caching the rejection.
+Caches must not store the `429` response.
 
 **Verify locally.** Use a fake clock and a small synthetic quota. Check
 the last allowed action, the first refusal, a separate principal and

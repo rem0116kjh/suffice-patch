@@ -75,8 +75,9 @@ responses. Stage a new `max-age` according to rollout policy; enable
 `includeSubDomains` only after all covered hosts support HTTPS. Preload is a
 separate domain-wide commitment, not a default. HSTS is host-scoped, not
 path-scoped, and removing the header does not clear a browser's cached policy.
-Without preloading it does not protect the first HTTP request; do not assume
-non-browser clients enforce HSTS.
+An initial HTTP request is unprotected by HSTS unless the browser already
+has a matching [cached or preloaded policy](https://datatracker.ietf.org/doc/html/rfc6797#section-14.6).
+Do not assume non-browser clients enforce HSTS.
 See [MDN HSTS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security).
 
 **Accept locally.** With an in-process client and synthetic proxy metadata,

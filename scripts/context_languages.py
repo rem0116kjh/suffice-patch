@@ -91,12 +91,14 @@ def _parents(path, root):
         directory = directory.parent
 
 
-def discover_manifests(path: Path, root: Path) -> list[Path]:
+def discover_manifests(path: Path, root: Path, notices=None) -> list[Path]:
     """Return nearby existing manifests without reading or evaluating them."""
     root = root.resolve()
     path = _inside(path if path.is_absolute() else root / path, root)
     if path is None:
         return []
+    if notices is not None and len(path.relative_to(root).parts) > MAX_ANCESTORS:
+        notices.append("Manifest ancestor limit reached; higher-level manifests may be missing.")
     names = _MANIFESTS.get(language_for(path), tuple(sorted(MANIFEST_FILENAMES)))
     found = []
     for directory in _parents(path, root):
@@ -105,6 +107,8 @@ def discover_manifests(path: Path, root: Path) -> list[Path]:
             if candidate and candidate != path and os.path.isfile(candidate) and candidate not in found:
                 found.append(candidate)
                 if len(found) >= MAX_IMPORT_CANDIDATES:
+                    if notices is not None:
+                        notices.append("Manifest candidate limit reached; additional manifests may exist.")
                     return found
     return found
 
@@ -132,6 +136,15 @@ class _Scan:
     def note(self, text):
         if text not in self.notes and len(self.notes) < 7:
             self.notes.append(text)
+
+    def matches(self, pattern, source, *, symbols=False):
+        limit = MAX_SYMBOLS if symbols else MAX_IMPORT_SPECIFIERS
+        for index, match in enumerate(re.finditer(pattern, source)):
+            if index == limit:
+                self.note("Symbol hint limit reached; additional definitions may exist." if symbols else
+                          "Import reference limit reached; additional imports were not resolved.")
+                break
+            yield match
 
     def existing(self, path):
         if path not in self.path_cache:
@@ -243,6 +256,8 @@ def _python(scan, source):
         if count > MAX_IMPORT_SPECIFIERS:
             scan.note("Import reference limit reached; additional imports were not resolved.")
             break
+        if len(node.names) > MAX_IMPORT_SPECIFIERS:
+            scan.note("Import reference limit reached; additional imports were not resolved.")
         if isinstance(node, ast.Import):
             for alias in node.names[:MAX_IMPORT_SPECIFIERS]:
                 if not any(module_at(base, alias.name) for base in roots):
@@ -300,7 +315,7 @@ def _without_comments(source):
     return "".join(pieces)
 
 
-def _text_symbols(source):
+def _text_symbols(scan, source):
     patterns = [
         r"\b(?:class|interface|enum|struct|trait|record|type|fn|function|def|fun|func|module|mod|namespace)\s+([A-Za-z_$][\w$]*)",
         r"(?m)^[ \t]*(?:export[ \t]+)?(?:const|let|var|static)[ \t]+([A-Za-z_$][\w$]*)",
@@ -310,7 +325,7 @@ def _text_symbols(source):
     ]
     symbols = set()
     for pattern in patterns:
-        for match in itertools.islice(re.finditer(pattern, source), MAX_SYMBOLS):
+        for match in scan.matches(pattern, source, symbols=True):
             symbols.add(match.group(1))
     return symbols
 
@@ -353,7 +368,7 @@ def _javascript(scan, source):
         if not specifier.startswith(("./", "../")) or not resolve(scan.path.parent / specifier):
             scan.missing()
     scan.note("JS/TS imports are textual hints; package exports, aliases, templates and runtime loading may need inspection.")
-    return _text_symbols(source)
+    return _text_symbols(scan, source)
 
 
 _DART_TOKEN = re.compile(r"""//[^\n]*|/\*|r?(?:'{3}|"{3}|'|")|[A-Za-z_$][\w$]*|[^\s]""")
@@ -466,9 +481,9 @@ def _dart(scan, source):
                 or not scan.add(candidate)):
             scan.missing()
     code = _without_comments(source)
-    symbols = _text_symbols(code)
-    symbols.update(m[1] for m in itertools.islice(re.finditer(
-        r"(?m)^(?:external[ \t]+)?[A-Za-z_][\w.<>?,]*[ \t]+([A-Za-z_$][\w$]*)[ \t]*\(", code), MAX_SYMBOLS))
+    symbols = _text_symbols(scan, code)
+    symbols.update(m[1] for m in scan.matches(
+        r"(?m)^(?:external[ \t]+)?[A-Za-z_][\w.<>?,]*[ \t]+([A-Za-z_$][\w$]*)[ \t]*\(", code, symbols=True))
     symbols.discard("main")
     return symbols
 
@@ -516,7 +531,7 @@ def _go(scan, source):
             count += 1
             if count > MAX_IMPORT_SPECIFIERS:
                 scan.note("Import reference limit reached; additional imports were not resolved.")
-                return _text_symbols(source)
+                return _text_symbols(scan, source)
             name = found.group(1)
             if module and (name == module or name.startswith(module + "/")):
                 directory = mod.parent / name[len(module):].lstrip("/")
@@ -525,7 +540,7 @@ def _go(scan, source):
             else:
                 scan.missing()
     scan.note("Go package hints exclude tests; build tags, replace directives and workspace dependencies are not evaluated.")
-    return _text_symbols(source)
+    return _text_symbols(scan, source)
 
 
 def _rust(scan, source):
@@ -537,16 +552,18 @@ def _rust(scan, source):
 
     def chain(base, parts):
         found = False
+        if len(parts) > MAX_ANCESTORS:
+            scan.note("Rust module depth limit reached. Nested modules may be missing.")
         for part in parts[:MAX_ANCESTORS]:
             base = base / part
             found = scan.add(base.with_suffix(".rs")) or found
             found = scan.add(base / "mod.rs") or found
         return found
 
-    for match in itertools.islice(re.finditer(r"\bmod\s+([A-Za-z_]\w*)\s*;", source), MAX_IMPORT_SPECIFIERS):
+    for match in scan.matches(r"\bmod\s+([A-Za-z_]\w*)\s*;", source):
         if not chain(current, [match.group(1)]):
             scan.missing()
-    for match in itertools.islice(re.finditer(r"\buse\s+((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)(?:::\s*[{*])?", source), MAX_IMPORT_SPECIFIERS):
+    for match in scan.matches(r"\buse\s+((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)(?:::\s*[{*])?", source):
         parts = match.group(1).split("::")
         first = parts.pop(0)
         if first == "crate":
@@ -564,21 +581,21 @@ def _rust(scan, source):
         if not parts or not chain(base, parts):
             scan.missing()
     scan.note("Rust module hints are textual; inline modules, cfg/path attributes, macros and Cargo target overrides are not resolved.")
-    return _text_symbols(source)
+    return _text_symbols(scan, source)
 
 
 def _c(scan, source):
     source = _without_comments(source)
     include_roots = list(dict.fromkeys([scan.path.parent,
                          *(directory / "include" for directory in _parents(scan.path, scan.root)), scan.root]))
-    for match in itertools.islice(re.finditer(r'(?m)^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', source), MAX_IMPORT_SPECIFIERS):
+    for match in scan.matches(r'(?m)^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', source):
         name = match.group(1)
         if not any(scan.add(base / name) for base in include_roots):
             scan.missing()
     scan.note("C/C++ quoted includes and function parameter spans up to 2048 characters only; compiler paths, conditionals and macros are not evaluated.")
-    symbols = _text_symbols(source)
-    symbols.update(match.group(1) for match in itertools.islice(re.finditer(
-        r"(?m)^[ \t]*(?:[\w:*&<>]+[ \t]+)+([A-Za-z_]\w*)[ \t]*\([^;{}]{0,2048}\)[ \t]*(?:const[ \t]*)?\{", source), MAX_SYMBOLS))
+    symbols = _text_symbols(scan, source)
+    symbols.update(match.group(1) for match in scan.matches(
+        r"(?m)^[ \t]*(?:[\w:*&<>]+[ \t]+)+([A-Za-z_]\w*)[ \t]*\([^;{}]{0,2048}\)[ \t]*(?:const[ \t]*)?\{", source, symbols=True))
     return symbols
 
 
@@ -606,6 +623,6 @@ def analyze(path: Path, source: str, root: Path, cache=None) -> tuple[set[str], 
     elif language in {"c", "cpp"}:
         symbols = _c(scan, source)
     else:
-        symbols = _text_symbols(source)
+        symbols = _text_symbols(scan, source)
         scan.note(f"{language} uses textual symbol/reference hints only; imports and call graphs are not resolved.")
     return scan.finish(symbols)

@@ -11,10 +11,10 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download both skills](dist/suffice-patch-v5.8.2.zip) · [Validation](evals/V5_8_2_20261223.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.8.2.zip) · [v5.8.2 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.2) · [Validation](evals/V5_8_2_20261223.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
 
-**v5.8.2 passed all 110 repository tests.** Calling code and tests now load before documents and data that
-merely mention the same name. Output size stayed about the same; this release makes no token or time savings claim.
+**v5.8.2 passed all 124 repository tests.** Reference searches rank code candidates ahead of documents and configuration.
+In a public repository comparison, output size stayed similar and grew in some cases. Tokens and elapsed time were not measured.
 
 The earlier v5.7.0 passed 190/190 checks. That total covers 107 reproducible repository tests and 83 checks recorded in a separate local QA workspace. The source for those 83 checks is not included in this repository.
 In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
@@ -166,7 +166,8 @@ python3 -B scripts/collect_context.py --changed worktree --include-untracked --f
 python3 -B scripts/collect_context.py --version
 ```
 
-Untracked files require `--include-untracked`, valid with all/worktree. Even staged mode
+To select untracked Git changes, use `--include-untracked` with all/worktree.
+Explicit targets, imports and reference candidates can include untracked files independently. Even staged mode
 returns current working-tree source; staged changes have their own diff. Summary still reads
 files to compute hashes and dependencies: it reduces **emitted content**. Read full bodies
 and diffs before editing.
@@ -329,7 +330,7 @@ or guarantee discovery of every affected dependency.
 
 ## Update history
 
-- **2026-12-23 · v5.8.2** — Ranked code references ahead of documents and configuration, which are now listed instead of loaded for code targets. Fixed a crash on deeply nested Python source and narrowed the skill description. [Validation](evals/V5_8_2_20261223.md)
+- **2026-12-23 · v5.8.2** — If any target is code, a notice counts documents and configuration found only by text match and lists up to five paths. Explicit targets, instructions, manifests and dependencies can still load. Fixed a Python parser crash, handling of deleted and renamed paths and omission notices. Corrected web security guidance. [Validation](evals/V5_8_2_20261223.md)
 
 - **2026-12-22 · v5.8.1** — Added guidance for checking image previews under enforced CSP, handling local storage failures and verifying deletion after reload. Removed an outdated version from the CLI guide. [Validation](evals/V5_8_1_20261222.md)
 

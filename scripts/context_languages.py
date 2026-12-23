@@ -215,7 +215,8 @@ class _Scan:
 def _python(scan, source):
     try:
         tree = ast.parse(source)
-    except (SyntaxError, ValueError, RecursionError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        # CPython reports parser stack overflow on deeply nested source as MemoryError.
         scan.note("Python AST unavailable; syntax may require another Python version.")
         return set()
     symbols = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}

@@ -1,6 +1,6 @@
 한국어 · [English](README.en.md)
 
-# SufficePatch v5.8.1
+# SufficePatch v5.8.2
 
 **코드를 고치기 전에, 필요한 파일부터 모으세요.**
 
@@ -11,10 +11,10 @@ Git 변경 내역을 제한된 범위로 모아 주는 스킬입니다. 요청�
 작은 버그 수정부터 모노레포의 패키지별 작업까지 사용할 수 있습니다. 수집기는 읽기
 전용으로 동작하며, 코드 수정과 테스트 실행은 AI 에이전트가 프로젝트의 도구로 수행합니다.
 
-[두 스킬 설치 ZIP](dist/suffice-patch-v5.8.1.zip) · [v5.8.1 릴리스](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.1) · [검증 기록](evals/V5_8_1_20261222.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
+[두 스킬 설치 ZIP](dist/suffice-patch-v5.8.2.zip) · [검증 기록](evals/V5_8_2_20261223.md) · [CLI·JSON 안내](references/cli.md) · [프로젝트 웹페이지](https://rem0116kjh.github.io/suffice-patch/)
 
-**v5.8.1 저장소 검사 107개 통과.** 기기에서만 쓰는 사진을 서버 업로드와 구분하고,
-실제 브라우저에서 미리보기가 열리는지, 저장과 삭제 결과가 새로고침 후에도 유지되는지 확인하는 절차를 추가했습니다.
+**v5.8.2 저장소 검사 110개 통과.** 같은 이름이 적혀 있을 뿐인 문서·데이터보다 호출 코드와 테스트를 먼저 읽습니다.
+출력량은 이전과 비슷하며, 이번 버전에서 토큰이나 시간 절감을 주장하지 않습니다.
 
 이전 v5.7의 190/190 결과는 저장소에서 재실행 가능한 107개 검사와 별도 로컬 QA 작업공간의 83개 검사 기록을 합산했습니다. 83개 검사의 실행 소스는 이 저장소에 포함되지 않습니다.
 [이전 검사별 결과](evals/v5.7.0-checks.json) · [v5.0.0 실제 프로젝트 비교](evals/V5_EXTERNAL_20261015.md)
@@ -97,7 +97,7 @@ $suffice-patch shop/lib/src/cart_badge.dart의 배지 문구를 만드는 코드
 실행에는 **Python 3.9 이상, Git, ripgrep(`rg`)**이 필요합니다. 대상 프로젝트가 Python일
 필요는 없으며, 별도 Python 패키지나 프로젝트 의존성을 설치하지 않습니다.
 
-[설치 ZIP](dist/suffice-patch-v5.8.1.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
+[설치 ZIP](dist/suffice-patch-v5.8.2.zip)을 풀고 `suffice-patch` 폴더 안에서 아래 명령을
 실행하면 Codex에 두 스킬이 나란히 설치됩니다. 기존 설치본의 같은 이름 파일은 교체됩니다.
 ZIP은 임시 폴더에 풀고 아래 복사를 수행하세요. 압축을 개인 스킬 폴더에 푸는 것만으로는
 안쪽의 `suffice-security`가 별도 스킬로 설치되지 않습니다.
@@ -114,7 +114,7 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.8.1
+# SufficePatch 5.8.2
 ```
 
 Claude Code에 설치할 때는 위 경로의 `.agents/skills`를 `.claude/skills`로 바꿉니다.
@@ -313,6 +313,8 @@ python3 -B tools/build_release.py --check
 성능 우위나 모든 변경 영향의 발견을 보장하지 않는다.
 
 ## 업데이트 기록
+
+- **2026-12-23 · v5.8.2** — 호출 코드와 테스트를 문서·설정 파일보다 먼저 수집합니다. 코드가 대상이면 문서·설정은 본문 대신 경로를 알립니다. 깊게 중첩된 Python 파일에서 수집이 중단되던 오류를 고치고 스킬 설명의 적용 범위를 좁혔습니다. [검증 기록](evals/V5_8_2_20261223.md)
 
 - **2026-12-22 · v5.8.1** — 이미지 미리보기에 적용되는 CSP 확인, 기기 내 저장 실패 처리, 삭제 후 재확인 절차를 보완했습니다. CLI 안내서에 남은 옛 버전 표기를 제거했습니다. [검증 기록](evals/V5_8_1_20261222.md)
 

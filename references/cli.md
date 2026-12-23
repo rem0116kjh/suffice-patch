@@ -73,6 +73,10 @@ requested directories with the selected scopes. Disjoint paths yield an empty ma
 Selection retains at most `--max-search-matches` complete records;
 truncation/timeouts are reported. Source limits remain 16 files / 40,000 bytes by
 default. Path search is sorted before its candidate cap for repeatable selection.
+Reference matches are ranked before that cap: code before other files, then the
+targets' languages, files named after a target such as `test_cart.py`, and nearby
+paths. When a target is code, matching documents and configuration are not loaded.
+A notice gives their count and up to five paths, and `matching_files` still counts them.
 Textual caller and test searches respect ripgrep's ignore rules. Explicit file
 targets and resolved imports can still include ignored files. The default
 Git status can report unrelated paths under the root, even with a scope.

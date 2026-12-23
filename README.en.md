@@ -1,6 +1,6 @@
 [한국어](README.md) · English
 
-# SufficePatch v5.8.1
+# SufficePatch v5.8.2
 
 **Collect the files you need before changing the code.**
 
@@ -11,10 +11,10 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download both skills](dist/suffice-patch-v5.8.1.zip) · [v5.8.1 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.1) · [Validation](evals/V5_8_1_20261222.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.8.2.zip) · [Validation](evals/V5_8_2_20261223.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
 
-**v5.8.1 passed all 107 repository tests.** The guide distinguishes images kept on the device
-from server uploads. It explains how to check previews in a browser and verify that saves and deletions survive a reload.
+**v5.8.2 passed all 110 repository tests.** Calling code and tests now load before documents and data that
+merely mention the same name. Output size stayed about the same; this release makes no token or time savings claim.
 
 The earlier v5.7.0 passed 190/190 checks. That total covers 107 reproducible repository tests and 83 checks recorded in a separate local QA workspace. The source for those 83 checks is not included in this repository.
 In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
@@ -100,7 +100,7 @@ parts, then run integration checks when a change affects multiple packages.
 The inspector needs **Python 3.9+, Git and ripgrep (`rg`)**. Your project does not need to use
 Python. No additional Python packages or project dependencies are required.
 
-Extract the [installation ZIP](dist/suffice-patch-v5.8.1.zip), enter its `suffice-patch` folder,
+Extract the [installation ZIP](dist/suffice-patch-v5.8.2.zip), enter its `suffice-patch` folder,
 and run these commands to install both skills side by side for Codex. This replaces
 files with the same names in an existing installation.
 
@@ -116,7 +116,7 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.8.1
+# SufficePatch 5.8.2
 ```
 
 For Claude Code, replace `.agents/skills` with `.claude/skills` in the paths above.
@@ -328,6 +328,8 @@ Staying within collection limits does not establish better performance on large 
 or guarantee discovery of every affected dependency.
 
 ## Update history
+
+- **2026-12-23 · v5.8.2** — Ranked code references ahead of documents and configuration, which are now listed instead of loaded for code targets. Fixed a crash on deeply nested Python source and narrowed the skill description. [Validation](evals/V5_8_2_20261223.md)
 
 - **2026-12-22 · v5.8.1** — Added guidance for checking image previews under enforced CSP, handling local storage failures and verifying deletion after reload. Removed an outdated version from the CLI guide. [Validation](evals/V5_8_1_20261222.md)
 

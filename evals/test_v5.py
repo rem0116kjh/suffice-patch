@@ -85,6 +85,41 @@ class V5Tests(RepositoryCase):
                          {'AGENTS.md', 'app/cost.py', 'app/test_cost.py'})
         self.assertEqual(self.report('app/local.py')['sources'][0]['path'], 'app/local.py')
 
+    def test_code_references_precede_documents_and_data(self):
+        self.write('zeta/rates.py', 'def shipping_rate(): return 3\n')
+        self.write('zeta/checkout.py', 'from zeta.rates import shipping_rate\n')
+        self.write('README.md', 'shipping_rate\n' + 'x' * 3000)
+        self.write('data.json', '{"shipping_rate": 1}\n')
+        report = self.report('zeta/rates.py', '--max-bytes', '3200')
+        paths = [item['path'] for item in report['sources']]
+        self.assertIn('zeta/checkout.py', paths)
+        self.assertFalse({'README.md', 'data.json'}.intersection(paths))
+        notice = next(n for n in report['notices'] if 'not loaded' in n)
+        self.assertIn('README.md', notice)
+        self.assertIn('data.json', notice)
+        # A document target still loads the documents that mention it.
+        self.write('guide.md', 'Shipping guide\n')
+        self.write('links.md', 'See guide.md\n')
+        self.assertIn('links.md', [item['path'] for item in self.report('guide.md')['sources']])
+
+    def test_code_reference_survives_candidate_limit(self):
+        self.write('src/rates.py', 'def shipping_rate(): return 3\n')
+        for index in range(12):
+            self.write(f'docs/{index:02}.md', 'shipping_rate\n')
+        self.write('other/caller.js', 'shipping_rate()\n')
+        self.write('src/caller.py', 'shipping_rate()\n')
+        self.write('tests/test_rates.py', 'shipping_rate()\n')
+        report = self.report('src/rates.py', '--max-search-matches', '3')
+        paths = [item['path'] for item in report['sources'] if 'textual match' in item['reason']]
+        self.assertEqual(paths, ['tests/test_rates.py', 'src/caller.py'])
+        self.assertTrue(any('limit reached' in n for n in report['notices']))
+
+    def test_deeply_nested_python_does_not_stop_collection(self):
+        self.write('nested.py', 'import (' * 5000)
+        report = self.report('nested.py')
+        self.assertEqual(report['sources'][0]['path'], 'nested.py')
+        self.assertTrue(any('Python AST unavailable' in n for n in report['notices']))
+
     def test_exact_byte_limit_is_reported_as_bytes(self):
         self.write('AGENTS.md', 'a')
         report = self.report('AGENTS.md', '--max-bytes', '1')

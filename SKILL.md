@@ -1,8 +1,8 @@
 ---
 name: suffice-patch
-description: Collect bounded source, local dependencies, reference and test candidates, project instructions, and Git changes for focused edits across languages and monorepos, including Flutter and Dart. Supports path inventories and exact-file reads for sensitive projects.
+description: Collect bounded source, local dependencies, callers, tests, project instructions and Git changes before multi-file edits, monorepo package work (including Flutter and Dart), or review of existing changes. Also lists paths and reads exact files for sensitive projects. Not needed for a small edit to one known file.
 metadata:
-  version: "5.8.1"
+  version: "5.8.2"
 ---
 
 # SufficePatch
@@ -50,7 +50,9 @@ and looks for matching tests and references.
 The inspector reads source, resolvable local imports, matching references/tests,
 ancestor `AGENTS.md`, nearby manifests, bounded Git status and file-scoped diffs.
 Use its output directly. Python imports use AST; other imports are limited
-static hints. Candidates are not a complete dependency graph. Follow reported
+static hints. Code matches load first, by language, test name and proximity. For code targets,
+matching documents and configuration are listed in the notices, not loaded; name
+one when the task needs it. Candidates are not a complete dependency graph. Follow reported
 alias, generated-code, build-tag and dynamic-reference gaps with targeted reads.
 
 Repeat `--scope` for relevant packages. In normal mode it bounds discovery, references and

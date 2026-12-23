@@ -17,10 +17,10 @@ import threading
 
 # A sibling module keeps language heuristics separate from traversal and budgets.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from context_languages import AnalysisCache, analyze, dart_test_candidates, discover_manifests, language_for, SUPPORTED_SUFFIXES
+from context_languages import AnalysisCache, analyze, dart_test_candidates, discover_manifests, language_for, CODE_SUFFIXES, SUPPORTED_SUFFIXES
 from context_git import changed_files, prepare_git
 
-VERSION = '5.8.1'
+VERSION = '5.8.2'
 
 EXCLUDED_DIRS = ('.git', '.agents', '.claude', 'node_modules', 'vendor', '.venv', 'venv',
                  '__pycache__', '.next', '.nuxt', '.cache', '.dart_tool', '.pub-cache', 'dist', 'build', 'target',
@@ -219,7 +219,7 @@ def main():
         command.extend(['--sort', 'path', '--glob', '!*.min.*', '--glob', '!*.map', '--glob', '!*.lock', '--glob', '!package-lock.json'])
         return command
 
-    def search_paths(command, label):
+    def search_paths(command, label, rank=None):
         try:
             code, output, error, overflow, timed_out = bounded_command(
                 command, root, args.search_timeout, min(131072, max(8192, args.max_search_matches * 512)))
@@ -234,7 +234,8 @@ def main():
             if path and path not in path_seen and path.is_file():
                 path_seen.add(path)
                 paths.append(path)
-                if len(paths) > args.max_search_matches:
+                # Ranked searches see every bounded row before the candidate cap applies.
+                if rank is None and len(paths) > args.max_search_matches:
                     break
         if len(paths) > args.max_search_matches:
             overflow = True
@@ -246,6 +247,8 @@ def main():
         if code not in (0, 1) and not (overflow or timed_out):
             detail = f'exit {code}' if limited else error.decode(errors='replace')[:300]
             notices.append(label + ' failed: ' + detail)
+        if rank is not None:
+            return sorted(paths, key=rank)[:args.max_search_matches]
         return sorted(paths[:args.max_search_matches])
 
     if directories:
@@ -303,6 +306,16 @@ def main():
         analysis_cache = AnalysisCache(root)
         for target in targets:
             add_related(target)
+
+    def is_code(path):
+        return path.suffix.lower() in CODE_SUFFIXES
+
+    def match_rank(path):
+        """Code first, then the targets' languages, tests named after a target, and nearby paths."""
+        named = any(t.stem not in GENERIC_NAMES and t.stem in path.stem and t.stem != path.stem for t in targets)
+        shared = max(len(Path(os.path.commonpath((t, path))).parts) for t in targets)
+        return (not is_code(path), language_for(path) not in {language_for(t) for t in targets},
+                not named, -shared, str(path))
 
     def drain():
         nonlocal remaining
@@ -366,8 +379,18 @@ def main():
             command = [*rg_base(), '-l', '--null', '--type-add', 'suffice:*.{' + suffixes + '}',
                        '--type-add', 'suffice:Dockerfile', '--type-add', 'suffice:Makefile',
                        '--type', 'suffice', '--', pattern, *map(relative, scopes or [root])]
-            matches = search_paths(command, 'Caller/test search')
-            for path in matches:
+            matches = search_paths(command, 'Caller/test search', match_rank)
+            if any(map(is_code, targets)):
+                # Documents and data often repeat names; list them without spending the source budget.
+                listed = [relative(p) for p in matches if not is_code(p) and p not in seen_files]
+                if listed:
+                    more = f' and {len(listed) - 5} more' if len(listed) > 5 else ''
+                    notices.append(f'{len(listed)} document/configuration match(es) not loaded; name one to read it: '
+                                   + ', '.join(path[:80] for path in listed[:5]) + more)
+                candidates = filter(is_code, matches)
+            else:
+                candidates = matches
+            for path in candidates:
                 add(path, 'matching caller or test; textual match')
             report['search']['matching_files'] = len(matches)
         else:

@@ -2,7 +2,7 @@
 name: suffice-security
 description: Implement or review requested web security controls and verify known fixes locally with synthetic data. Covers cookies and sessions, SQL/XSS/CSRF prevention, API authorization, privacy and browser storage, dependency patches, uploads and image previews, rate limits, outbound requests/SSRF prevention, response security headers, CORS, account recovery and MFA. 요청한 쿠키·세션, SQL·XSS·CSRF 예방, 권한·개인정보·로그·브라우저 저장소, 의존성·업로드·이미지 미리보기·요청 제한, 외부 요청·SSRF 차단, CSP·HSTS·보안 헤더, CORS·교차 출처, 계정 복구·비밀번호 재설정·다중 인증의 구현과 읽기 전용 점검에 사용합니다.
 metadata:
-  version: "5.8.2"
+  version: "5.8.3"
 ---
 
 # Suffice Security

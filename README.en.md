@@ -1,6 +1,6 @@
 [한국어](README.md) · English
 
-# SufficePatch v5.8.2
+# SufficePatch v5.8.3
 
 **Collect the files you need before changing the code.**
 
@@ -11,10 +11,11 @@ and reference/test candidates to help the agent decide what to read and check ne
 Use it for focused bug fixes or package-level work in a monorepo. The inspector is read-only;
 the AI agent performs edits and runs checks using the project's own tools.
 
-[Download both skills](dist/suffice-patch-v5.8.2.zip) · [v5.8.2 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.2) · [Validation](evals/V5_8_2_20261223.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
+[Download both skills](dist/suffice-patch-v5.8.3.zip) · [v5.8.3 release](https://github.com/rem0116kjh/suffice-patch/releases/tag/v5.8.3) · [Validation](evals/V5_8_3_20261224.md) · [CLI and JSON guide](references/cli.md) · [Project website](https://rem0116kjh.github.io/suffice-patch/?lang=en)
 
-**v5.8.2 passed all 124 repository tests.** Reference searches rank code candidates ahead of documents and configuration.
-In a public repository comparison, output size stayed similar and grew in some cases. Tokens and elapsed time were not measured.
+**v5.8.3 passed all 125 repository tests.** Reference searches rank code candidates ahead of documents and configuration.
+This security update stops an inspected repository's Git configuration from running a command during object fetches.
+In the v5.8.2 public repository comparison, output size stayed similar and grew in some cases. Tokens and elapsed time were not measured.
 
 The earlier v5.7.0 passed 190/190 checks. That total covers 107 reproducible repository tests and 83 checks recorded in a separate local QA workspace. The source for those 83 checks is not included in this repository.
 In Orca, Claude independently reviewed the synthetic examples created by Codex. A Chrome test confirmed that a new tab displayed the saved layout.
@@ -100,7 +101,7 @@ parts, then run integration checks when a change affects multiple packages.
 The inspector needs **Python 3.9+, Git and ripgrep (`rg`)**. Your project does not need to use
 Python. No additional Python packages or project dependencies are required.
 
-Extract the [installation ZIP](dist/suffice-patch-v5.8.2.zip), enter its `suffice-patch` folder,
+Extract the [installation ZIP](dist/suffice-patch-v5.8.3.zip), enter its `suffice-patch` folder,
 and run these commands to install both skills side by side for Codex. This replaces
 files with the same names in an existing installation.
 
@@ -116,7 +117,7 @@ cp skills/suffice-security/SKILL.md "$SECURITY/"
 cp skills/suffice-security/agents/openai.yaml "$SECURITY/agents/"
 cp skills/suffice-security/references/*.md "$SECURITY/references/"
 python3 -B "$PATCH/scripts/collect_context.py" --version
-# SufficePatch 5.8.2
+# SufficePatch 5.8.3
 ```
 
 For Claude Code, replace `.agents/skills` with `.claude/skills` in the paths above.
@@ -329,6 +330,8 @@ Staying within collection limits does not establish better performance on large 
 or guarantee discovery of every affected dependency.
 
 ## Update history
+
+- **2026-12-24 · v5.8.3** — Security fix. In a maliciously crafted repository, Git could try to fetch a missing object and run a command named in that repository's configuration. The inspector now blocks this. Also corrected inaccurate statements in the CLI guide. [Validation](evals/V5_8_3_20261224.md)
 
 - **2026-12-23 · v5.8.2** — If any target is code, a notice counts documents and configuration found only by text match and lists up to five paths. Explicit targets, instructions, manifests and dependencies can still load. Fixed a Python parser crash, handling of deleted and renamed paths and omission notices. Corrected web security guidance. [Validation](evals/V5_8_2_20261223.md)
 

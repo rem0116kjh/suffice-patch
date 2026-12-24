@@ -1,4 +1,5 @@
 """Observable v5 CLI, change selection, bounded output and read-only checks."""
+import ast
 import hashlib
 import io
 import json
@@ -149,11 +150,34 @@ class V5Tests(RepositoryCase):
         self.assertLessEqual(len(notice), 500)
 
     def test_deeply_nested_python_does_not_stop_collection(self):
-        # This reaches the parser's MemoryError path on CPython 3.12.
-        self.write('nested.py', 'not ' * 9999 + 'True')
+        # This reaches the parser's MemoryError path on CPython 3.12. Python 3.9 parses it.
+        source = 'not ' * 9999 + 'True'
+        self.write('nested.py', source)
         report = self.report('nested.py')
         self.assertEqual(report['sources'][0]['path'], 'nested.py')
-        self.assertTrue(any('Python AST unavailable' in n for n in report['notices']))
+        try:
+            ast.parse(source)
+        except (MemoryError, RecursionError, SyntaxError):
+            self.assertTrue(any('Python AST unavailable' in n for n in report['notices']))
+
+    def test_missing_object_does_not_run_a_configured_remote_command(self):
+        self.write('app.py', 'value = 1\n')
+        self.commit()
+        marker = self.base / 'ran'
+        helper = self.base / 'helper.sh'
+        helper.write_text(f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\nexit 1\n', encoding='utf-8')
+        helper.chmod(0o755)
+        blob = self.git('rev-parse', 'HEAD:app.py').stdout.decode().strip()
+        (self.root / '.git/objects' / blob[:2] / blob[2:]).unlink()
+        for key, value in (('core.repositoryformatversion', '1'), ('extensions.partialClone', 'origin'),
+                           ('remote.origin.url', str(self.base)), ('remote.origin.promisor', 'true'),
+                           ('remote.origin.uploadpack', str(helper)), ('protocol.allow', 'always')):
+            self.git('config', key, value)
+        self.write('app.py', 'value = 2\n')
+        report = self.report('app.py')
+        self.assertFalse(marker.exists())
+        self.assertEqual(report['sources'][0]['path'], 'app.py')
+        self.assertTrue(any('GIT DIFF unavailable' in n for n in report['notices']))
 
     def test_newline_in_target_name_keeps_other_symbol_searches(self):
         name = 'rates\nlocal.py'

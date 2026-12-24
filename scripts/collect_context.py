@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from context_languages import AnalysisCache, analyze, dart_test_candidates, discover_manifests, language_for, CODE_SUFFIXES, SUPPORTED_SUFFIXES
 from context_git import changed_files, prepare_git
 
-VERSION = '5.8.2'
+VERSION = '5.8.3'
 
 EXCLUDED_DIRS = ('.git', '.agents', '.claude', 'node_modules', 'vendor', '.venv', 'venv',
                  '__pycache__', '.next', '.nuxt', '.cache', '.dart_tool', '.pub-cache', 'dist', 'build', 'target',
@@ -41,7 +41,10 @@ def directory_map_roots(directories, scopes):
 
 def bounded_command(command, cwd, timeout=5, cap=16000):
     """Drain both pipes concurrently with bounded memory, terminating on overflow."""
-    proc = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    # Git must not fetch missing objects: a repository's config can name the command it runs.
+    # GIT_NO_LAZY_FETCH needs Git 2.44+; an empty protocol list covers older versions.
+    env = {**os.environ, 'GIT_NO_LAZY_FETCH': '1', 'GIT_ALLOW_PROTOCOL': ''}
+    proc = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     buffers = [bytearray(), bytearray()]
     overflow = threading.Event()
 

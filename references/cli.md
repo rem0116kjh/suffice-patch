@@ -37,8 +37,10 @@ files within the source budget and do **no redaction**. Leave out private files.
   references. Name any required instructions and tests explicitly. It works
   without Git or ripgrep. A staged inventory followed by this command reads
   the current working tree. It does not provide the staged file contents.
-- Both modes require existing literal targets. Use repository-relative names
-  without symlinks or `..`. Explicit files must be inside a supplied scope.
+- Use existing literal paths for explicit targets in both modes.
+  `--paths-only --changed all` can list changes without explicit targets.
+  Use repository-relative names without symlinks or `..`. Explicit files
+  must be inside a supplied scope.
   Directory maps still intersect the requested directory with the scopes.
   The modes are mutually exclusive and both reject `--symbol`. Use `--summary`
   only with full context or exact files. Use `--changed` only with full context
@@ -60,7 +62,7 @@ targets, imports and reference searches can independently include untracked file
 
 In normal mode source bodies come from the current working tree. A staged file with
 later edits therefore has its current body plus separate staged/unstaged diffs.
-Deleted files retain their path and diff. The inspector can search the filename
+Deleted files retain their path, and their diff when Git can produce it. The inspector can search the filename
 stem but cannot infer deleted definitions. Git-detected renames retain the old
 path inside the root and scope. A replacement at a staged deletion or old rename
 path needs separate selection, either by name or as an untracked change.
@@ -73,9 +75,12 @@ directories are supported. In normal mode repeated `--scope` bounds automatic se
 search, while explicit file targets and connected local imports may cross scopes
 inside root. A directory map applies the candidate limit after intersecting the
 requested directories with the selected scopes. Disjoint paths yield an empty map.
-Selection retains at most `--max-search-matches` complete records;
-truncation/timeouts are reported. Source limits remain 16 files / 40,000 bytes by
-default. Path search is sorted before its candidate cap for repeatable selection.
+Selection retains at most `--max-search-matches` complete records (default 200).
+The default `--search-timeout` is 5 seconds per search. Check notices for
+truncation and timeouts. `--max-files` (16) and `--max-bytes` (40,000) limit
+the sources returned. Git diffs have separate limits and can include changes
+to files omitted from `sources`. Use `--summary` to omit bodies and diffs.
+Path search is sorted before its candidate cap for repeatable selection.
 Reference ranking uses complete paths returned within the search output and
 time limits. It favors code, then a target language, a filename stem containing
 a different, non-generic target stem (for example `test_cart.py` for `cart.py`),
@@ -124,15 +129,16 @@ and does not run diff commands. It reduces emitted content, not source-read work
 and is insufficient to edit or review code without subsequent targeted reads.
 Directory targets always return paths without automatically loading their bodies.
 
-JSON writes one object to stdout. Usage/selection errors go to stderr with exit
-code 2. Successful collection can still be incomplete: read `notices` and Git
-truncation flags. `schema_version: 1` is independent of helper `version`.
+JSON writes one object to stdout. Fatal usage or selection errors go to stderr
+with exit code 2. In normal mode, a valid target alongside a missing one can
+still return success. Check `notices` and Git truncation flags for incomplete
+results. `schema_version: 1` is independent of helper `version`.
 
 | Field | Meaning |
 |---|---|
 | `root`, `version`, `summary` | Resolved root (`.` in both limited modes), release and whether `--summary` was requested |
 | `mode` | `context`, `paths-only` or `exact-files`. Older v5 reports omit this field and use `context` |
-| `sources` | `path`, `reason`, `sha256`, `language`, UTF-8 `bytes`; `content` only in full mode |
+| `sources` | `path`, `reason`, `sha256`, `language`, UTF-8 `bytes`. Normal and exact reads include `content` unless `--summary` is set. |
 | `source_count`, `source_bytes` | Loaded source totals, including bodies omitted from summary |
 | `file_map` | Bounded relative paths from directory inputs and, in `paths-only`, explicit file inputs |
 | `changes` | Relative `path`, two-column Git `status`, nullable `original_path` |

@@ -2,7 +2,7 @@
 name: suffice-patch
 description: Collect bounded source, local dependencies, caller and test candidates, project instructions and Git changes before multi-file edits, monorepo package work (including Flutter and Dart), or review of existing changes. Also lists paths and reads exact files for sensitive projects. Not needed for a small edit to one known file.
 metadata:
-  version: "5.8.2"
+  version: "5.8.3"
 ---
 
 # SufficePatch
@@ -16,7 +16,8 @@ python3 -B <skill-dir>/scripts/collect_context.py --changed all --scope packages
 ```
 
 `<skill-dir>` is this skill's directory. Pass named files and explicitly requested
-counterparts. Python module/function names also work. With no known files, pass a
+counterparts. Dotted Python paths from the root, such as
+`pkg.rates` or `pkg.rates.calc_rate`, also work; bare function names do not. With no known files, pass a
 directory for a bounded file map, then choose files based on the task:
 
 ```sh
@@ -38,7 +39,9 @@ python3 -B <skill-dir>/scripts/collect_context.py --exact-files app/handler.py a
 
 In normal mode, use `--changed all`, `staged`, or `worktree` for existing changes.
 Git selection of untracked files requires `--include-untracked`. Source bodies
-reflect the working tree, even with `staged`. Deleted paths retain diff and filename-reference hints.
+reflect the working tree, even with `staged`. Check diffs for deleted files.
+For a deleted file with a generic name like `main.py`, provide `--symbol`
+to search for references.
 `--summary` still reads source to compute hashes. Use it for triage, then
 read the required source before editing. `--format json` enables structured consumers.
 Read [CLI details](references/cli.md) for these modes and the JSON contract.
@@ -60,6 +63,7 @@ alias, generated-code, build-tag and dynamic-reference gaps with targeted reads.
 Repeat `--scope` for relevant packages. In normal mode it bounds discovery, references and
 automatic changed-file selection; connected local imports can cross scopes
 inside the repository. Explicit file targets are retained regardless of scope.
+Ancestor instructions, manifests and Git status can also extend beyond the scope.
 With `--scope`, directory maps list only paths inside both a requested directory and a scope.
 Use `--symbol` to narrow ambiguous references. Default limits are 16 source files,
 40,000 source bytes, 200 search candidates, and 5 seconds per search. Directory
